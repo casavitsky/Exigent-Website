@@ -13,21 +13,22 @@
 <meta property="og:type" content="website">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300..900;1,300..900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
 
 </head>
 <body>
+<div class="progress" aria-hidden="true"></div>
 <header class="site-header"><div class="bar">
 <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Menu">
 <label for="nav-toggle" class="burger" aria-hidden="true"><span></span><span></span><span></span></label>
 <a class="brand" href="/"><img src="https://img1.wsimg.com/isteam/ip/83d6da96-0228-413e-b739-60e6304ba440/ExigentHR_Logo_Tight.png/:/rs=w:616,h:200,cg:true,m/cr=w:616,h:200/qt=q:95" alt="Exigent HR" width="231" height="75"></a>
-<nav aria-label="Main"><a href="/">Home</a><a href="/payroll-benefits/">Payroll &amp; Benefits</a><a href="/hr-services/">HR Services</a><a href="/exigent-insurance/">Exigent Insurance</a><a href="/exigent-recruiting/" aria-current="page">Exigent Recruiting</a><a href="/privacy-policy/">Privacy Policy</a></nav>
+<nav aria-label="Main"><a href="/" data-t="Home">Home</a><a href="/payroll-benefits/" data-t="Payroll &amp; Benefits">Payroll &amp; Benefits</a><a href="/hr-services/" data-t="HR Services">HR Services</a><a href="/exigent-insurance/" data-t="Exigent Insurance">Exigent Insurance</a><a href="/exigent-recruiting/" aria-current="page" data-t="Exigent Recruiting">Exigent Recruiting</a><a href="/privacy-policy/" data-t="Privacy Policy">Privacy Policy</a></nav>
 </div></header>
 <main>
-<section class="hero small photo" style="--img:url('https://images.unsplash.com/photo-1758518730384-be3d205838e8?auto=format&fit=crop&w=1920&q=70')"><div class="inner"><h1>Recruiting and Executive Search</h1><p class="lead">Permanent placement and executive search for growing companies, from key individual contributors to leadership.</p><p><a class="btn" href="/#contact">Contact us</a></p></div></section>
+<section class="hero small photo" style="--img:url('https://images.unsplash.com/photo-1758518730384-be3d205838e8?auto=format&fit=crop&w=1920&q=70')"><div class="inner"><h1>Recruiting and Executive Search</h1><p class="lead">Permanent placement and executive search for growing companies, from key individual contributors to leadership.</p><p><a class="btn" href="/#contact"><span class="roll"><span>Contact us</span><span aria-hidden="true">Contact us</span></span><svg class="arr" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a></p></div></section>
 <section class="section"><div class="wrap prose">
-<p>The right hire protects your margins, your schedules and your customers. A wrong one costs months. We pair an efficient recruiting tech stack with hands-on screening and straight advice, so you get a short list of vetted candidates in days, not a stack of resumes&mdash;an important differentiator.</p>
+<p class="words" data-words>The right hire protects your margins, your schedules and your customers. A wrong one costs months. We pair an efficient recruiting tech stack with hands-on screening and straight advice, so you get a short list of vetted candidates in days, not a stack of resumes&mdash;an important differentiator.</p>
 <h2 class="h2">Roles we place</h2>
 <ul class="ticks">
 <li>Supply chain and logistics</li><li>Purchasing and procurement</li><li>Operations and plant management</li>
@@ -92,7 +93,7 @@
 <p>Exigent HR<br>260 1st Avenue South, St. Petersburg, FL, USA</p>
 <p>Open Monday&ndash;Friday<br>9:00 am &ndash; 5:00 pm</p>
 </div>
-<div class="formcard"><form class="mform" data-mailto="[[RECRUITER-EMAIL]]" data-subject="Website inquiry"><label>Name<input name="name" type="text"></label><label>Email*<input name="email" type="email" required></label><label>Company<input name="company" type="text"></label><label>Message<textarea name="message" rows="4"></textarea></label><button class="btn" type="submit">Send</button><p class="tiny">Submitting opens your email app with this message ready to send.</p></form></div>
+<div class="formcard"><form class="mform" data-mailto="[[RECRUITER-EMAIL]]" data-subject="Website inquiry"><label>Name<input name="name" type="text"></label><label>Email*<input name="email" type="email" required></label><label>Company<input name="company" type="text"></label><label>Message<textarea name="message" rows="4"></textarea></label><button class="btn" type="submit"><span class="roll"><span>Send</span><span aria-hidden="true">Send</span></span><svg class="arr" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><p class="tiny">Submitting opens your email app with this message ready to send.</p></form></div>
 </div></div></section>
 <script>
 document.querySelectorAll('form.mform').forEach(function(f){f.addEventListener('submit',function(e){
@@ -101,5 +102,6 @@ location.href='mailto:'+f.dataset.mailto+'?subject='+encodeURIComponent(f.datase
 </script>
 </main>
 <footer class="copyright">Copyright &copy; 2026 Exigent HR &ndash; All Rights Reserved.</footer>
+<script src="/site.js" defer></script>
 </body>
 </html>
