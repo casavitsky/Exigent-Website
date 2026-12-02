@@ -104,10 +104,21 @@
         h.style.setProperty('--py', (y - 0.5).toFixed(3));
         h.style.setProperty('--mx', (x * 100).toFixed(1) + '%');
         h.style.setProperty('--my', (y * 100).toFixed(1) + '%');
+        /* clouds drift away from the cursor, birds flee it */
+        var els = h.querySelectorAll('.push');
+        for (var i = 0; i < els.length; i++) {
+          var el = els[i], b = el.getBoundingClientRect();
+          var dx = (b.left + b.width / 2) - e.clientX, dy = (b.top + b.height / 2) - e.clientY;
+          var d = Math.sqrt(dx * dx + dy * dy) || 1, reach = parseFloat(el.getAttribute('data-reach')) || 320;
+          var f = Math.max(0, 1 - d / reach), s = (parseFloat(el.getAttribute('data-push')) || 60) * f * f * 2;
+          el.style.setProperty('--pushx', (dx / d * s).toFixed(1) + 'px');
+          el.style.setProperty('--pushy', (dy / d * s * 0.6).toFixed(1) + 'px');
+        }
       });
     });
     h.addEventListener('pointerleave', function () {
       h.style.setProperty('--px', 0); h.style.setProperty('--py', 0);
+      h.querySelectorAll('.push').forEach(function (el) { el.style.setProperty('--pushx', '0px'); el.style.setProperty('--pushy', '0px'); });
     });
   });
 

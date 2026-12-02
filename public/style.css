@@ -152,27 +152,36 @@ details p{margin:0 0 18px}details[open] p{animation:fade .45s var(--ease)}@keyfr
 .cols.boxes>div:hover{transform:translateY(-6px);background:rgba(255,255,255,.2);box-shadow:0 18px 40px rgba(0,0,0,.18)}
 .cols.boxes h3{font-size:26px}
 
-/* animated Tampa Bay skyline hero (home) */
-.hero.scene{min-height:780px;padding:150px 0 0;background:linear-gradient(180deg,#070f1f 0%,#0e2550 46%,#0c6f6a 74%,#8be3ae 80%)}
+/* animated Tampa Bay skyline hero (home), daytime */
+.hero.scene{min-height:780px;padding:150px 0 0;background:linear-gradient(180deg,#2f8fd6 0%,#66b9ea 42%,#b9e4f6 70%,#e7f7fb 80%)}
 .hero.scene::before{display:none}
-.hero.scene::after{z-index:-1;background:radial-gradient(240px circle at var(--mx,72%) var(--my,35%),rgba(139,227,174,.22),transparent 62%),linear-gradient(90deg,rgba(7,15,31,.8),rgba(7,15,31,.4) 46%,transparent 76%)}
+.hero.scene::after{z-index:-1;background:radial-gradient(220px circle at var(--mx,72%) var(--my,35%),rgba(255,255,255,.28),transparent 62%),linear-gradient(90deg,rgba(10,38,84,.72),rgba(10,38,84,.38) 44%,transparent 74%)}
+.hero.scene .lead{text-shadow:0 1px 14px rgba(5,25,60,.45)}.hero.scene h1{text-shadow:0 2px 24px rgba(5,25,60,.4)}
 .sky{position:absolute;inset:0;z-index:-2;overflow:hidden}
 .sk{position:absolute;left:-4%;bottom:0;width:108%;height:62%;min-height:430px;display:block;transition:transform .6s ease-out;will-change:transform}
-.sk-stars{left:0;top:0;bottom:auto;width:100%;height:100%;min-height:0}
-.sk-stars circle{animation:tw 4s ease-in-out infinite;animation-delay:calc(var(--t)*-.5s)}
-@keyframes tw{50%{opacity:.25}}
+.sk-top{left:-4%;top:0;bottom:auto;height:100%;min-height:0}
 .sk-sun{transform:translate(calc(var(--px,0)*-90px),calc(var(--py,0)*-18px))}
-.sk-clouds{transform:translate(calc(var(--px,0)*-50px),calc(var(--py,0)*-8px))}
+.sk-clouds{transform:translate(calc(var(--px,0)*-60px),calc(var(--py,0)*-10px))}
+.sk-birds{transform:translate(calc(var(--px,0)*-36px),calc(var(--py,0)*-8px))}
 .sk-far{transform:translate(calc(var(--px,0)*-34px),calc(var(--py,0)*-6px))}
 .sk-near{transform:translate(calc(var(--px,0)*-70px),calc(var(--py,0)*-8px))}
 .sk-water{transform:translate(calc(var(--px,0)*-18px),0)}
-.sk-clouds .drift{animation:drift 60s ease-in-out infinite alternate}
-@keyframes drift{to{transform:translateX(260px)}}
-.sk-wins rect{animation:tw 5s ease-in-out infinite;animation-delay:calc(var(--t)*-.6s)}
+.push{transform:translate(var(--pushx,0px),var(--pushy,0px));transition:transform 1s ease-out}
+.sk-clouds .drift{animation:drift 80s ease-in-out infinite alternate}
+@keyframes drift{to{transform:translateX(220px)}}
+.fly{animation:fly var(--d,70s) linear infinite;animation-delay:var(--dl,0s)}
+@keyframes fly{from{transform:translateX(-260px)}to{transform:translateX(2800px)}}
+.glide{animation:glide var(--g,4s) ease-in-out infinite alternate}
+@keyframes glide{from{transform:translateY(-8px)}to{transform:translateY(9px)}}
+.flap{transform-box:fill-box;transform-origin:50% 70%;animation:flap var(--f,.55s) ease-in-out infinite alternate}
+@keyframes flap{from{transform:scaleY(1.15)}to{transform:scaleY(.3)}}
+.sail{animation:fly var(--d,120s) linear infinite;animation-delay:var(--dl,0s)}
+.bob{animation:bob 5s ease-in-out infinite;transform-origin:0 18px}.bob2{animation:bob 3.2s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-4px) rotate(1.6deg)}}
+.sk-wins rect{opacity:.55;animation:glint 6s ease-in-out infinite;animation-delay:calc(var(--t)*-.7s)}
+@keyframes glint{50%{opacity:.12}}
 .sk-rip{animation:rip 7s ease-in-out infinite alternate}
 @keyframes rip{to{transform:translateX(-46px)}}
-.sk-glit path{animation:tw 2.6s ease-in-out infinite;animation-delay:calc(var(--t)*-.3s)}
-.sk-boat .bob{animation:bob 5s ease-in-out infinite;transform-origin:50% 100%}
-@keyframes bob{50%{transform:translateY(-6px) rotate(2.5deg)}}
+.sk-glit path{animation:glint 2.6s ease-in-out infinite;animation-delay:calc(var(--t)*-.3s)}
 @media(max-width:700px){.hero.scene{min-height:700px;padding-top:110px}}
-@media(prefers-reduced-motion:reduce){.sk{transform:none!important}}
+@media(prefers-reduced-motion:reduce){.sk{transform:none!important}.push{transform:none!important}}
