@@ -258,3 +258,7 @@ canvas.net{position:absolute;inset:0;width:100%;height:100%;z-index:-2;display:b
   -webkit-mask-image:linear-gradient(180deg,#000 40%,rgba(0,0,0,.35));mask-image:linear-gradient(180deg,#000 40%,rgba(0,0,0,.35))}
 @media(max-width:860px){.foot-wrap{grid-template-columns:1fr 1fr}.foot-brand{grid-column:1/-1}}
 @media(prefers-reduced-motion:reduce){.chip{animation:none;translate:none}}
+/* closer: Find Talent is the inverse of Talk to Our Team (navy, fills green on hover) */
+.closer .btn.light{background:var(--navy);color:#fff}
+.closer .btn.light::before{background:var(--green)}
+.closer .btn.light:hover,.closer .btn.light:focus-visible{color:#fff;box-shadow:0 12px 26px rgba(12,156,76,.35)}
