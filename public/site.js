@@ -136,7 +136,7 @@
         a = nodes[i]; dx = a.x - mouse.x; dy = a.y - mouse.y; d = Math.sqrt(dx * dx + dy * dy);
         if (d < 200) { ctx.strokeStyle = 'rgba(255,255,255,' + (0.6 * (1 - d / 200)).toFixed(3) + ')'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(mouse.x, mouse.y); ctx.lineTo(a.x, a.y); ctx.stroke(); }
       }
-      ctx.font = '600 11px Figtree, sans-serif'; ctx.textBaseline = 'middle';
+      ctx.font = '600 11px Albert Sans, sans-serif'; ctx.textBaseline = 'middle';
       for (i = 0; i < nodes.length; i++) {
         a = nodes[i]; var near = mouse.on && Math.hypot(a.x - mouse.x, a.y - mouse.y) < 130;
         ctx.fillStyle = a.label ? (near ? '#ffffff' : '#8be3ae') : (near ? '#ffffff' : 'rgba(190,240,210,.85)');
