@@ -229,4 +229,21 @@
     g.addEventListener('pointermove', function (e) { pos = { x: e.clientX, y: e.clientY }; if (!raf) raf = requestAnimationFrame(upd); });
     g.addEventListener('pointerleave', function () { dots.forEach(function (dot) { dot.style.setProperty('--s', 1); dot.classList.remove('lit'); }); });
   });
+
+  /* ---- closer: floating chips follow the cursor; footer wordmark lights up under it ---- */
+  $('.closer').forEach(function (s) {
+    s.addEventListener('pointermove', function (e) {
+      var r = s.getBoundingClientRect();
+      s.style.setProperty('--px', ((e.clientX - r.left) / r.width - .5).toFixed(3));
+      s.style.setProperty('--py', ((e.clientY - r.top) / r.height - .5).toFixed(3));
+    });
+    s.addEventListener('pointerleave', function () { s.style.setProperty('--px', 0); s.style.setProperty('--py', 0); });
+  });
+  $('.site-foot').forEach(function (f) {
+    var w = f.querySelector('.wm');
+    f.addEventListener('pointermove', function (e) {
+      var r = w.getBoundingClientRect();
+      w.style.setProperty('--wx', (e.clientX - r.left) + 'px'); w.style.setProperty('--wy', (e.clientY - r.top) + 'px');
+    });
+  });
 })();
