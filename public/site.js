@@ -89,6 +89,71 @@
     counters.forEach(function (el) { el.textContent = fmt(0, el); co.observe(el); });
   }
 
+
+  /* ---- stat visuals: fill on scroll ---- */
+  var vizs = $('[data-viz]');
+  if ('IntersectionObserver' in window && !rm) {
+    var vo = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('go'); vo.unobserve(e.target); } });
+    }, { threshold: 0.4 });
+    vizs.forEach(function (v) { vo.observe(v); });
+  } else { vizs.forEach(function (v) { v.classList.add('go'); }); }
+
+  /* ---- connected-network canvas (Recruiting hero) ---- */
+  $('canvas.net').forEach(function (cv) {
+    var hero = cv.parentNode, ctx = cv.getContext('2d'), nodes = [], W = 0, H = 0, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var mouse = { x: -999, y: -999, on: false }, running = false, labels = ['Procurement', 'Supply Chain', 'Operations', 'Plant Mgmt', 'Logistics', 'Purchasing', 'Director', 'VP'];
+    function size() {
+      var r = hero.getBoundingClientRect(); W = r.width; H = r.height;
+      cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      var n = Math.max(26, Math.min(86, Math.round(W * H / 14000)));
+      nodes = [];
+      for (var i = 0; i < n; i++) nodes.push({
+        x: Math.random() * W, y: Math.random() * H, vx: (Math.random() - .5) * .35, vy: (Math.random() - .5) * .35,
+        r: i < labels.length ? 4.2 : 2 + Math.random() * 1.6, label: i < labels.length ? labels[i] : null
+      });
+    }
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+      var link = Math.min(150, W / 7), i, j, a, b, dx, dy, d;
+      for (i = 0; i < nodes.length; i++) {
+        a = nodes[i];
+        if (!rm) {
+          a.x += a.vx; a.y += a.vy;
+          if (a.x < -20) a.x = W + 20; else if (a.x > W + 20) a.x = -20;
+          if (a.y < -20) a.y = H + 20; else if (a.y > H + 20) a.y = -20;
+          if (mouse.on) {
+            dx = mouse.x - a.x; dy = mouse.y - a.y; d = Math.sqrt(dx * dx + dy * dy);
+            if (d < 190 && d > 1) { var f = (1 - d / 190) * .9; a.x += dx / d * f; a.y += dy / d * f; }
+          }
+        }
+      }
+      for (i = 0; i < nodes.length; i++) for (j = i + 1; j < nodes.length; j++) {
+        a = nodes[i]; b = nodes[j]; dx = a.x - b.x; dy = a.y - b.y; d = Math.sqrt(dx * dx + dy * dy);
+        if (d < link) { ctx.strokeStyle = 'rgba(160,230,190,' + (0.34 * (1 - d / link)).toFixed(3) + ')'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+      }
+      if (mouse.on) for (i = 0; i < nodes.length; i++) {
+        a = nodes[i]; dx = a.x - mouse.x; dy = a.y - mouse.y; d = Math.sqrt(dx * dx + dy * dy);
+        if (d < 200) { ctx.strokeStyle = 'rgba(255,255,255,' + (0.6 * (1 - d / 200)).toFixed(3) + ')'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(mouse.x, mouse.y); ctx.lineTo(a.x, a.y); ctx.stroke(); }
+      }
+      ctx.font = '600 11px Figtree, sans-serif'; ctx.textBaseline = 'middle';
+      for (i = 0; i < nodes.length; i++) {
+        a = nodes[i]; var near = mouse.on && Math.hypot(a.x - mouse.x, a.y - mouse.y) < 130;
+        ctx.fillStyle = a.label ? (near ? '#ffffff' : '#8be3ae') : (near ? '#ffffff' : 'rgba(190,240,210,.85)');
+        ctx.beginPath(); ctx.arc(a.x, a.y, a.r + (near ? 1.6 : 0), 0, 6.283); ctx.fill();
+        if (a.label) { ctx.fillStyle = near ? '#fff' : 'rgba(255,255,255,.6)'; ctx.fillText(a.label.toUpperCase(), a.x + 10, a.y); }
+      }
+    }
+    function loop() { if (!running) return; draw(); requestAnimationFrame(loop); }
+    size(); draw();
+    hero.addEventListener('pointermove', function (e) { var r = hero.getBoundingClientRect(); mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top; mouse.on = true; });
+    hero.addEventListener('pointerleave', function () { mouse.on = false; });
+    window.addEventListener('resize', function () { size(); draw(); });
+    if (!rm && 'IntersectionObserver' in window) {
+      new IntersectionObserver(function (es) { var v = es[0].isIntersecting; if (v && !running) { running = true; loop(); } else if (!v) running = false; }).observe(hero);
+    }
+  });
+
   if (rm || !fine) return;
 
   /* ---- hero: photo follows the cursor + soft spotlight ---- */
@@ -147,5 +212,21 @@
     b.addEventListener('pointerleave', function () {
       b.style.setProperty('--tx', '0px'); b.style.setProperty('--ty', '0px');
     });
+  });
+
+  /* ---- people dots swell around the cursor ---- */
+  $('.viz.people').forEach(function (g) {
+    var dots = $('i', g), raf = 0, pos = null;
+    function upd() {
+      raf = 0;
+      dots.forEach(function (dot) {
+        var r = dot.getBoundingClientRect(), dx = r.left + r.width / 2 - pos.x, dy = r.top + r.height / 2 - pos.y;
+        var f = Math.max(0, 1 - Math.sqrt(dx * dx + dy * dy) / 70);
+        dot.style.setProperty('--s', (1 + f * 1.1).toFixed(2));
+        dot.classList.toggle('lit', f > .25);
+      });
+    }
+    g.addEventListener('pointermove', function (e) { pos = { x: e.clientX, y: e.clientY }; if (!raf) raf = requestAnimationFrame(upd); });
+    g.addEventListener('pointerleave', function () { dots.forEach(function (dot) { dot.style.setProperty('--s', 1); dot.classList.remove('lit'); }); });
   });
 })();
