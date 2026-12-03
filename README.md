@@ -1,17 +1,38 @@
 # ExigentHR website (Cloudflare build)
 
 Static site, no build step. Pages live in `public/`. Config is `wrangler.jsonc`.
+Images and video live in `public/assets/` (logo, explainer video, video poster). Nothing loads from GoDaddy.
 
-## Fill in before deploying
-- The logo, explainer video and video poster currently load from GoDaddy's image servers. Before cancelling GoDaddy, download them from the live site, add them to an `assets/` folder in `public/`, and update the three URLs.
-- Find and replace `[[INFO-EMAIL]]` (general contact address) and `[[RECRUITER-EMAIL]]` (recruiting contact) across `public/`.
+## Notes
 - The contact forms open the visitor's email app. To capture leads directly, swap them for a HubSpot form embed.
 
-## Deploy to a temporary Cloudflare address (GoDaddy untouched)
-1. Cloudflare dashboard > Workers & Pages > Create > Import a repository (GitHub), or run `npx wrangler deploy` from this folder.
-2. You get a `*.workers.dev` URL. Review every page there. No DNS changes are needed.
+## Deploy
+Cloudflare dashboard > Workers & Pages > Import a repository (GitHub). Every push to the main branch rebuilds the site.
 
-## Cutover later
-- Confirm email DNS records (MX, SPF, DKIM, autodiscover) stay as they are at GoDaddy.
-- Change only the `@` and `www` records at GoDaddy to point at Cloudflare. Leave nameservers alone.
-- `public/_redirects` already 301s the old `/payroll-&-benefits` URL.
+## Cutover to exigenthr.com (nameservers move to Cloudflare)
+1. Cloudflare > Add a domain > exigenthr.com > Free plan. Check the imported records against the list below.
+2. GoDaddy > Nameservers > "I'll use my own nameservers" > enter the two Cloudflare nameservers. (DNSSEC is off at GoDaddy, so nothing to undo first.)
+3. Once the zone is Active: Workers & Pages project > Custom domains > add `exigenthr.com` and `www.exigenthr.com`.
+4. Test the site and send email both ways (Outlook to Gmail and back), then cancel the GoDaddy Website Builder plan. Keep Microsoft 365 and Proofpoint email security at GoDaddy.
+
+### DNS records to keep (all DNS only / grey cloud)
+| Name | Type | Value |
+|---|---|---|
+| @ | MX | mx1-usg2.ppe-hosted.com (priority 0) |
+| @ | MX | mx2-usg2.ppe-hosted.com (priority 0) |
+| @ | MX | mx3-usg2.ppe-hosted.com (priority 0) |
+| @ | TXT | `v=spf1 include:_spf-usg2.ppe-hosted.com include:secureserver.net ~all` (must be exact: DMARC is p=reject) |
+| @ | TXT | `NETORGFT20070252.onmicrosoft.com` |
+| @ | TXT | `protonmail-verification=85d7671a5aadc852ae2dfa32f1bbcd356443fdfd` |
+| _dmarc | TXT | `v=DMARC1; p=reject; adkim=r; aspf=r; rua=mailto:dmarc_rua@onsecureserver.net;` |
+| autodiscover | CNAME | autodiscover.outlook.com |
+| msoid | CNAME | clientconfig.microsoftonline-p.net |
+| email | CNAME | emaildot.godaddy.com |
+| lyncdiscover | CNAME | webdir.online.lync.com |
+| sip | CNAME | sipdir.online.lync.com |
+| _sip._tls | SRV | 100 1 443 sipdir.online.lync.com |
+| _sipfederationtls._tcp | SRV | 100 1 5061 sipfed.online.lync.com |
+
+Do not copy: the `@` A record ("WebsiteBuilder Site"), `www` CNAME (Cloudflare creates these with the custom domain), `_acme-challenge`, `_domainconnect`, NS, SOA.
+
+`public/_redirects` already 301s the old `/payroll-&-benefits` URL.
