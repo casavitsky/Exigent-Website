@@ -272,6 +272,18 @@
     }
   })();
 
+
+  /* ---- insurance hero parallax ---- */
+  (function () {
+    var h = document.querySelector('[data-insure]'); if (!h || rm) return;
+    h.addEventListener('pointermove', function (e) {
+      var r = h.getBoundingClientRect();
+      h.style.setProperty('--px', (((e.clientX - r.left) / r.width - 0.5) * 2).toFixed(3));
+      h.style.setProperty('--py', (((e.clientY - r.top) / r.height - 0.5) * 2).toFixed(3));
+    });
+    h.addEventListener('pointerleave', function () { h.style.setProperty('--px', 0); h.style.setProperty('--py', 0); });
+  })();
+
   if (rm || !fine) return;
 
   /* ---- hero: photo follows the cursor + soft spotlight ---- */

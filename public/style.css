@@ -308,3 +308,26 @@ canvas.net{position:absolute;inset:0;width:100%;height:100%;z-index:-2;display:b
 .wheel .w-node{cursor:pointer}
 .wheel text{font-family:"Albert Sans",sans-serif}
 @media(max-width:1000px){.wheel{justify-self:center;max-width:460px;margin-top:10px}}
+/* ---- Insurance shield hero ---- */
+.hero.insurehero{background:linear-gradient(120deg,#e9f6ee,#d3ecdc 60%,#c3e6ee);color:var(--navy);padding:80px 0}
+.hero.insurehero::before{display:none}
+.hero.insurehero::after{background:radial-gradient(260px circle at var(--mx,72%) var(--my,40%),rgba(255,255,255,.6),transparent 62%)}
+.hero.insurehero h1{color:var(--navy)}.hero.insurehero .lead{color:#33475f}
+.hero.insurehero .btns{display:flex;flex-wrap:wrap;gap:12px}
+.hero.insurehero .btn.light{background:transparent;color:var(--navy);border:2px solid var(--navy)}
+.ins-stage{position:relative;width:100%;max-width:560px;aspect-ratio:1/0.95;justify-self:center}
+.ins-halo{position:absolute;left:50%;top:50%;width:70%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,#fff 0,rgba(255,255,255,.0) 70%)}
+.ishield{position:absolute;left:50%;top:50%;width:46%;height:auto;margin:-26% 0 0 -23%;transform:translate3d(calc(var(--px,0)*-10px),calc(var(--py,0)*-8px),0) perspective(900px) rotateY(calc(var(--px,0)*18deg)) rotateX(calc(var(--py,0)*-14deg));transition:transform .2s;filter:drop-shadow(0 22px 34px rgba(18,48,107,.35))}
+.ishield .ick{stroke-dasharray:100;stroke-dashoffset:100;animation:ick 1s .35s ease-out forwards}
+@keyframes ick{to{stroke-dashoffset:0}}
+.ichip{position:absolute;left:var(--l);display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;background:#fff;color:var(--navy);font-weight:600;font-size:15px;white-space:nowrap;box-shadow:0 12px 26px rgba(18,48,107,.18);opacity:0;transform:translate3d(calc(var(--px,0)*var(--k)*1px),calc(var(--py,0)*var(--k)*1px),0);animation:ichip .6s var(--d) ease-out forwards,ibob 5s calc(var(--d) + .6s) ease-in-out infinite;transition:transform .25s}
+.ichip i{width:10px;height:10px;border-radius:50%;background:var(--green)}
+@keyframes ichip{from{opacity:0;margin-top:14px}to{opacity:1;margin-top:0}}
+@keyframes ibob{50%{margin-top:-8px}}
+@media(prefers-reduced-motion:reduce){.ishield .ick{animation:none;stroke-dashoffset:0}.ichip{animation:none;opacity:1}}
+@media(max-width:1000px){.ins-stage{max-width:480px;margin-top:10px}}
+@media(max-width:520px){.ichip{font-size:12px;padding:7px 11px;left:clamp(0%,var(--l),50%)}}
+.brice{display:grid;grid-template-columns:auto 1fr;gap:22px;align-items:center;margin:34px 0 8px;padding:28px;border-radius:18px;background:linear-gradient(120deg,#f3faf6,#e6f1fb);border:1px solid #d5e5dc}
+.brice .av{width:84px;height:84px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;font-size:30px;font-weight:600}
+.brice h3{margin:0 0 4px}.brice p{margin:6px 0}
+@media(max-width:560px){.brice{grid-template-columns:1fr}}
