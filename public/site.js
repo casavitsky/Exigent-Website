@@ -284,6 +284,45 @@
     h.addEventListener('pointerleave', function () { h.style.setProperty('--px', 0); h.style.setProperty('--py', 0); });
   })();
 
+
+  /* ---- privacy hero: dots become a lock ---- */
+  (function () {
+    var hero = document.querySelector('[data-lock]'); if (!hero) return;
+    var cv = hero.querySelector('.lockcv'), ctx = cv.getContext('2d'), COL = ['#12306b', '#0c9c4c', '#3b6fd4', '#f4a62a'];
+    var P = [], mx = -999, my = -999, W = 0, H = 0, S = 1, running = false, t0 = 0, last = 0;
+    for (var gx = -150; gx <= 150; gx += 15) for (var gy = -80; gy <= 280; gy += 15) {
+      var inB = Math.abs(gx) < 132 && gy >= 40 && gy <= 275, r = Math.hypot(gx, gy - 40);
+      var inS = gy <= 44 && r > 70 && r < 96, inL = gy > 40 && gy < 60 && Math.abs(gx) > 70 && Math.abs(gx) < 96;
+      var key = Math.hypot(gx, gy - 140) < 24 || (Math.abs(gx) < 9 && gy > 140 && gy < 200);
+      if ((inB || inS || inL) && !key) P.push({ ux: gx, uy: gy - 100, x: 0, y: 0, vx: 0, vy: 0, c: COL[(Math.random() * 4) | 0], d: Math.random() * 1.4, ready: false });
+    }
+    function size() {
+      var dpr = Math.min(2, window.devicePixelRatio || 1), b = cv.getBoundingClientRect(); W = b.width; H = b.height;
+      cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      S = Math.min(W * 0.88 / 300, H * 0.9 / 380);
+      P.forEach(function (d) { d.hx = W / 2 + d.ux * S; d.hy = H / 2 + d.uy * S; if (!d.ready) { d.x = rm ? d.hx : Math.random() * W; d.y = rm ? d.hy : Math.random() * H; d.ready = true; } });
+    }
+    size(); window.addEventListener('resize', size);
+    function draw(now) {
+      if (!running && !rm) return; var el = (now - t0) / 1000;
+      ctx.clearRect(0, 0, W, H);
+      P.forEach(function (d) {
+        if (rm) { d.x = d.hx; d.y = d.hy; } else {
+          var k = Math.max(0, Math.min(1, (el - d.d) / 1.0)); k = k * k * (3 - 2 * k);
+          var ax = (d.hx - d.x) * 0.085 * k, ay = (d.hy - d.y) * 0.085 * k, dx = d.x - mx, dy = d.y - my, dd = Math.hypot(dx, dy), R = 130 * S / 1.1;
+          if (dd < R && dd > 0.01) { var f = (R - dd) / R; ax += dx / dd * f * 3.2; ay += dy / dd * f * 3.2; }
+          d.vx = (d.vx + ax) * 0.86; d.vy = (d.vy + ay) * 0.86; d.x += d.vx; d.y += d.vy;
+        }
+        ctx.fillStyle = d.c; ctx.beginPath(); ctx.arc(d.x, d.y, 5.6 * S, 0, 7); ctx.fill();
+      });
+      if (!rm) requestAnimationFrame(draw);
+    }
+    if (rm) { draw(0); return; }
+    hero.addEventListener('pointermove', function (e) { var b = cv.getBoundingClientRect(); mx = e.clientX - b.left; my = e.clientY - b.top; });
+    hero.addEventListener('pointerleave', function () { mx = my = -999; });
+    new IntersectionObserver(function (es) { var v = es[0].isIntersecting; if (v && !running) { running = true; t0 = performance.now(); requestAnimationFrame(draw); } else if (!v) running = false; }).observe(hero);
+  })();
+
   if (rm || !fine) return;
 
   /* ---- hero: photo follows the cursor + soft spotlight ---- */
