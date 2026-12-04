@@ -202,14 +202,16 @@
       var ps = [].slice.call(sh.querySelectorAll('.pill')), ck = sh.querySelector('.ck'), bd = sh.querySelector('.badge'), sv = sh.querySelector('.shield');
       var done = function () { ps.forEach(function (p) { p.classList.add('ok'); }); ck.style.strokeDashoffset = 0; bd.classList.add('in'); };
       if (rm) { done(); } else {
-        var t0 = 0, on = false;
+        var t0 = 0, on = false, forced = [], cyc = -1, CYCLE = 8;
+        ps.forEach(function (p, i) { p.addEventListener('pointerenter', function () { forced[i] = true; p.classList.add('ok'); }); });
         var tick = function (now) {
-          if (!on) return; var c = ((now - t0) / 1000) % 9.5;
-          ps.forEach(function (p, i) { p.classList.toggle('ok', c > 1 + i * 0.8); });
-          var k = Math.max(0, Math.min(1, (c - 5.6) / 0.8)); ck.style.strokeDashoffset = 100 * (1 - k * k * (3 - 2 * k));
-          bd.classList.toggle('in', c > 1 + 5 * 0.8 + 0.4); requestAnimationFrame(tick);
+          if (!on) return; var el = (now - t0) / 1000, n = Math.floor(el / CYCLE), c = el - n * CYCLE;
+          if (n !== cyc) { cyc = n; forced = []; }
+          ps.forEach(function (p, i) { p.classList.toggle('ok', !!forced[i] || c > 0.5 + i * 0.35); });
+          var k = Math.max(0, Math.min(1, (c - 2.6) / 0.6)); ck.style.strokeDashoffset = 100 * (1 - k * k * (3 - 2 * k));
+          bd.classList.toggle('in', c > 3.1); requestAnimationFrame(tick);
         };
-        vis(sh, function (v) { if (v && !on) { on = true; t0 = performance.now(); requestAnimationFrame(tick); } else if (!v) on = false; });
+        vis(sh, function (v) { if (v && !on) { on = true; t0 = performance.now(); cyc = -1; requestAnimationFrame(tick); } else if (!v) on = false; });
         sh.addEventListener('pointermove', function (e) {
           var r = sv.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
           sv.style.setProperty('--ry', Math.max(-30, Math.min(30, (e.clientX - cx) / 14)).toFixed(1) + 'deg');

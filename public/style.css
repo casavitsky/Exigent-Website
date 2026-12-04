@@ -264,21 +264,21 @@ canvas.net{position:absolute;inset:0;width:100%;height:100%;z-index:-2;display:b
 .closer .btn.light:hover,.closer .btn.light:focus-visible{color:#fff;box-shadow:0 12px 26px rgba(12,156,76,.35)}
 
 /* ---- Payroll flow hero ---- */
-.hero.flow{background:linear-gradient(180deg,#e8f4fc,#c6e2f5);color:var(--navy);padding:100px 0 calc(29vw + 50px)}
+.hero.flow{background:linear-gradient(180deg,#e8f4fc,#c6e2f5);color:var(--navy);padding:100px 0 calc(20vw + 10px)}
 .hero.flow::before{display:none}
 .hero.flow::after{background:radial-gradient(260px circle at var(--mx,72%) var(--my,60%),rgba(255,255,255,.55),transparent 62%)}
 .hero.flow .inner{position:relative;z-index:2}
 .hero.flow h1{color:var(--navy)}.hero.flow .lead{color:#33475f}
 .eyebrow{font-size:13px;letter-spacing:.28em;text-transform:uppercase;font-weight:600;color:var(--green);margin:0 0 14px}
 .hero.shieldhero .eyebrow{color:#8be3ae}
-.flow-svg{position:absolute;left:0;right:0;bottom:46px;width:100%;height:auto;max-height:340px;z-index:1;pointer-events:none}
+.flow-svg{position:absolute;left:0;right:0;bottom:30px;width:100%;height:auto;z-index:1;pointer-events:none}
 .f-track{fill:none;stroke:#12306b;stroke-opacity:.25;stroke-width:6;stroke-linecap:round;stroke-dasharray:2 14}
 .f-lab{font:600 17px "Albert Sans",sans-serif;fill:#12306b;text-anchor:middle}
 .f-sub{font:500 13px "Albert Sans",sans-serif;fill:#4a5a53;text-anchor:middle}
 .f-num{font:700 26px "Albert Sans",sans-serif;fill:#fff;text-anchor:middle}
 .f-pop{font:700 30px "Albert Sans",sans-serif;fill:#0c9c4c;text-anchor:middle}
 .flow-note{position:absolute;right:24px;bottom:14px;font-size:12px;color:#4a5a53;opacity:.7;z-index:2}
-@media(max-width:700px){.flow-svg{bottom:40px}}
+@media(max-width:700px){.flow-svg{bottom:36px}.hero.flow{padding-bottom:calc(20vw + 40px)}}
 /* ---- HR compliance shield hero ---- */
 .hero.shieldhero{background:linear-gradient(120deg,#0a1a3c,#12306b 55%,#0d5f6e);padding:90px 0}
 .hero.shieldhero::before{display:none}
