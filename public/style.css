@@ -342,3 +342,8 @@ canvas.net{position:absolute;inset:0;width:100%;height:100%;z-index:-2;display:b
 .team li:nth-child(3n+2) .av{background:var(--green)}.team li:nth-child(3n) .av{background:#3b6fd4}
 .team b{display:block;font-weight:600;color:var(--navy);line-height:1.25}
 .team em{display:block;font-style:normal;font-size:14px;color:#4a5a53;line-height:1.35;margin-top:2px}
+
+/* home About: two cards across, team grid below */
+.cards.duo{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+.cards.duo .team-card{grid-column:1/-1}
+@media(max-width:860px){.cards.duo{grid-template-columns:1fr}}
