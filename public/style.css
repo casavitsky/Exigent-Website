@@ -262,3 +262,40 @@ canvas.net{position:absolute;inset:0;width:100%;height:100%;z-index:-2;display:b
 .closer .btn.light{background:var(--navy);color:#fff}
 .closer .btn.light::before{background:var(--green)}
 .closer .btn.light:hover,.closer .btn.light:focus-visible{color:#fff;box-shadow:0 12px 26px rgba(12,156,76,.35)}
+
+/* ---- Payroll flow hero ---- */
+.hero.flow{background:linear-gradient(180deg,#e8f4fc,#c6e2f5);color:var(--navy);padding:100px 0 calc(29vw + 50px)}
+.hero.flow::before{display:none}
+.hero.flow::after{background:radial-gradient(260px circle at var(--mx,72%) var(--my,60%),rgba(255,255,255,.55),transparent 62%)}
+.hero.flow .inner{position:relative;z-index:2}
+.hero.flow h1{color:var(--navy)}.hero.flow .lead{color:#33475f}
+.eyebrow{font-size:13px;letter-spacing:.28em;text-transform:uppercase;font-weight:600;color:var(--green);margin:0 0 14px}
+.hero.shieldhero .eyebrow{color:#8be3ae}
+.flow-svg{position:absolute;left:0;right:0;bottom:46px;width:100%;height:auto;max-height:340px;z-index:1;pointer-events:none}
+.f-track{fill:none;stroke:#12306b;stroke-opacity:.25;stroke-width:6;stroke-linecap:round;stroke-dasharray:2 14}
+.f-lab{font:600 17px "Albert Sans",sans-serif;fill:#12306b;text-anchor:middle}
+.f-sub{font:500 13px "Albert Sans",sans-serif;fill:#4a5a53;text-anchor:middle}
+.f-num{font:700 26px "Albert Sans",sans-serif;fill:#fff;text-anchor:middle}
+.f-pop{font:700 30px "Albert Sans",sans-serif;fill:#0c9c4c;text-anchor:middle}
+.flow-note{position:absolute;right:24px;bottom:14px;font-size:12px;color:#4a5a53;opacity:.7;z-index:2}
+@media(max-width:700px){.flow-svg{bottom:40px}}
+/* ---- HR compliance shield hero ---- */
+.hero.shieldhero{background:linear-gradient(120deg,#0a1a3c,#12306b 55%,#0d5f6e);padding:90px 0}
+.hero.shieldhero::before{display:none}
+.hero.shieldhero::after{background:radial-gradient(260px circle at var(--mx,72%) var(--my,35%),rgba(139,227,174,.14),transparent 62%)}
+.inner.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,640px);gap:24px;align-items:center}
+.inner.split>*{max-width:none}.inner.split .txt{max-width:540px}.hero.shieldhero h1{font-size:clamp(36px,4.4vw,56px)}
+.sh-grp{display:grid;grid-template-columns:1fr 200px 1fr;gap:18px;align-items:center}
+.pc{list-style:none;margin:0;padding:0;display:grid;gap:62px}
+.pill{display:flex;align-items:center;gap:10px;height:54px;padding:0 12px;background:rgba(255,255,255,.95);color:var(--navy);border-radius:14px;font-size:15px;font-weight:600;line-height:1.1;box-shadow:0 12px 26px rgba(0,0,0,.25);transition:box-shadow .4s}
+.pill i{flex:none;width:24px;height:24px;border-radius:50%;border:3px solid #b7c4cf;position:relative;transition:background .3s,border-color .3s}
+.pill.ok i{background:var(--green);border-color:var(--green)}
+.pill.ok i::after{content:"";position:absolute;left:6px;top:2px;width:6px;height:11px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg)}
+.pill.ok{box-shadow:0 12px 26px rgba(12,156,76,.35)}
+.sh-mid{text-align:center}
+.shield{width:100%;height:auto;display:block;transform:perspective(900px) rotateY(var(--ry,0deg)) rotateX(var(--rx,0deg));transition:transform .15s;filter:drop-shadow(0 20px 40px rgba(0,0,0,.45))}
+.shield .ck{stroke-dasharray:100;stroke-dashoffset:100}
+.badge{margin-top:14px;color:#8be3ae;font-size:18px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;opacity:0;transition:opacity .4s}
+.badge.in{opacity:1}
+@media(max-width:1000px){.inner.split{grid-template-columns:1fr}.sh-grp{margin-top:20px}}
+@media(max-width:560px){.sh-grp{grid-template-columns:1fr 1fr}.sh-mid{grid-column:1/-1;order:-1;max-width:200px;margin:0 auto}.pc{gap:12px}}

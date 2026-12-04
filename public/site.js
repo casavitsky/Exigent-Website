@@ -154,6 +154,72 @@
     }
   });
 
+
+  /* ---- payroll flow hero + HR compliance shield ---- */
+  (function () {
+    var NS = 'http://www.w3.org/2000/svg', fh = document.querySelector('[data-flow]'), sh = document.querySelector('[data-shield]');
+    var STEPS = [['Clock in', 'Hours captured'], ['Approve', 'Manager review'], ['Taxes', 'Calculated & filed'], ['Direct deposit', 'Paid on time']];
+    function vis(el, on) { new IntersectionObserver(function (es) { on(es[0].isIntersecting); }).observe(el); }
+    if (fh) {
+      var svg = fh.querySelector('.flow-svg'), trk = svg.querySelector('.f-track'), L = trk.getTotalLength();
+      var nodes = svg.querySelector('.f-nodes'), cards = svg.querySelector('.f-cards'), pop = svg.querySelector('.f-pop');
+      var NP = STEPS.map(function (n, i) {
+        var p = trk.getPointAtLength(L * i / 3), g = document.createElementNS(NS, 'g');
+        g.innerHTML = '<circle r="36" fill="' + (i === 3 ? '#0c9c4c' : '#12306b') + '"/><text class="f-num" y="9">' + (i === 3 ? '$' : i + 1) + '</text><text class="f-lab" y="72"></text><text class="f-sub" y="92"></text>';
+        g.querySelector('.f-lab').textContent = n[0]; g.querySelector('.f-sub').textContent = n[1];
+        g.setAttribute('transform', 'translate(' + p.x + ' ' + p.y + ')'); nodes.appendChild(g); return { p: p, g: g, pulse: 0 };
+      });
+      var C = []; for (var i = 0; i < 7; i++) {
+        var r = document.createElementNS(NS, 'rect'); r.setAttribute('width', 30); r.setAttribute('height', 20); r.setAttribute('rx', 5);
+        r.setAttribute('fill', '#fff'); r.setAttribute('stroke', '#0c9c4c'); r.setAttribute('stroke-width', 3); cards.appendChild(r); C.push({ r: r, s: i / 7 });
+      }
+      var boost = 0, amt = 0, running = false, last = 0;
+      function place() { C.forEach(function (c) { var q = trk.getPointAtLength(L * c.s); c.r.setAttribute('transform', 'translate(' + (q.x - 15) + ' ' + (q.y - 10) + ')'); }); }
+      place();
+      if (!rm) {
+        fh.addEventListener('pointermove', function (e) {
+          var m = svg.getScreenCTM(); if (!m) return; var y = (e.clientY - m.f) / m.d;
+          boost = Math.max(0, 1 - Math.abs(y - 200) / 220);
+        });
+        fh.addEventListener('pointerleave', function () { boost = 0; });
+        var loop = function (now) {
+          if (!running) return; var dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
+          var sp = 0.07 + 0.09 * boost;
+          C.forEach(function (c) {
+            var prev = c.s; c.s += sp * dt; if (c.s > 1) c.s -= 1;
+            NP.forEach(function (n, i) { var t = i / 3; if ((prev < t && c.s >= t) || (i === 0 && c.s < prev)) { n.pulse = 1; if (i === 3) amt = 1; } });
+          });
+          place();
+          NP.forEach(function (n) { n.pulse *= 0.93; n.g.setAttribute('transform', 'translate(' + n.p.x + ' ' + n.p.y + ') scale(' + (1 + 0.25 * n.pulse).toFixed(3) + ')'); });
+          amt *= 0.985;
+          if (amt > 0.05) { pop.textContent = '+$1,895.60'; pop.setAttribute('x', NP[3].p.x - 30); pop.setAttribute('y', NP[3].p.y - 62 - 30 * (1 - amt)); pop.setAttribute('opacity', Math.min(1, amt * 1.5)); } else { pop.textContent = ''; }
+          requestAnimationFrame(loop);
+        };
+        vis(fh, function (on) { if (on && !running) { running = true; last = performance.now(); requestAnimationFrame(loop); } else if (!on) running = false; });
+      }
+    }
+    if (sh) {
+      var ps = [].slice.call(sh.querySelectorAll('.pill')), ck = sh.querySelector('.ck'), bd = sh.querySelector('.badge'), sv = sh.querySelector('.shield');
+      var done = function () { ps.forEach(function (p) { p.classList.add('ok'); }); ck.style.strokeDashoffset = 0; bd.classList.add('in'); };
+      if (rm) { done(); } else {
+        var t0 = 0, on = false;
+        var tick = function (now) {
+          if (!on) return; var c = ((now - t0) / 1000) % 9.5;
+          ps.forEach(function (p, i) { p.classList.toggle('ok', c > 1 + i * 0.8); });
+          var k = Math.max(0, Math.min(1, (c - 5.6) / 0.8)); ck.style.strokeDashoffset = 100 * (1 - k * k * (3 - 2 * k));
+          bd.classList.toggle('in', c > 1 + 5 * 0.8 + 0.4); requestAnimationFrame(tick);
+        };
+        vis(sh, function (v) { if (v && !on) { on = true; t0 = performance.now(); requestAnimationFrame(tick); } else if (!v) on = false; });
+        sh.addEventListener('pointermove', function (e) {
+          var r = sv.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+          sv.style.setProperty('--ry', Math.max(-30, Math.min(30, (e.clientX - cx) / 14)).toFixed(1) + 'deg');
+          sv.style.setProperty('--rx', Math.max(-25, Math.min(25, -(e.clientY - cy) / 12)).toFixed(1) + 'deg');
+        });
+        sh.addEventListener('pointerleave', function () { sv.style.setProperty('--ry', '0deg'); sv.style.setProperty('--rx', '0deg'); });
+      }
+    }
+  })();
+
   if (rm || !fine) return;
 
   /* ---- hero: photo follows the cursor + soft spotlight ---- */
