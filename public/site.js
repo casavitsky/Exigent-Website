@@ -158,7 +158,7 @@
   /* ---- payroll flow hero + HR compliance shield ---- */
   (function () {
     var NS = 'http://www.w3.org/2000/svg', fh = document.querySelector('[data-flow]'), sh = document.querySelector('[data-shield]');
-    var STEPS = [['Clock in', 'Hours captured'], ['Approve', 'Manager review'], ['Taxes', 'Calculated & filed'], ['Direct deposit', 'Paid on time']];
+    var STEPS = [['Submit Salaries or Hours', 'Sent to payroll'], ['Approve', 'Manager review'], ['Taxes', 'Calculated & filed'], ['Direct deposit', 'Paid on time']];
     function vis(el, on) { new IntersectionObserver(function (es) { on(es[0].isIntersecting); }).observe(el); }
     if (fh) {
       var svg = fh.querySelector('.flow-svg'), trk = svg.querySelector('.f-track'), L = trk.getTotalLength();
@@ -219,6 +219,56 @@
         });
         sh.addEventListener('pointerleave', function () { sv.style.setProperty('--ry', '0deg'); sv.style.setProperty('--rx', '0deg'); });
       }
+    }
+  })();
+
+
+  /* ---- benefits wheel hero ---- */
+  (function () {
+    var wh = document.querySelector('[data-wheel]'); if (!wh) return;
+    var NS = 'http://www.w3.org/2000/svg', IT = JSON.parse(wh.getAttribute('data-items')), svg = wh.querySelector('.wheel');
+    var lines = svg.querySelector('.w-lines'), nodes = svg.querySelector('.w-nodes'), ctr = svg.querySelector('.w-center');
+    var CX = 320, CY = 320, R = 225, N = IT.length, act = 0, ang = 0, cur = null, last = 0, running = false, hold = 0;
+    var ln = [], gs = [];
+    IT.forEach(function (it, i) {
+      var l = document.createElementNS(NS, 'line'); l.setAttribute('stroke', '#8be3ae'); l.setAttribute('stroke-opacity', '.35'); l.setAttribute('stroke-width', '2'); lines.appendChild(l); ln.push(l);
+      var g = document.createElementNS(NS, 'g'); g.setAttribute('class', 'w-node');
+      g.addEventListener('pointerenter', function () { act = i; hold = 4; });
+      g.addEventListener('click', function () { act = i; hold = 4; draw(); });
+      nodes.appendChild(g); gs.push(g);
+    });
+    ctr.innerHTML = '<circle cx="' + CX + '" cy="' + CY + '" r="112" fill="#fff"/><text class="c-t" x="' + CX + '" y="' + (CY - 6) + '" text-anchor="middle" font-size="28" font-weight="700" fill="#12306b"></text><text class="c-d" x="' + CX + '" text-anchor="middle" font-size="15" font-weight="500" fill="#4a5a53"></text>';
+    var ct = ctr.querySelector('.c-t'), cd = ctr.querySelector('.c-d');
+    function wrap(str, max) { var w = str.split(' '), out = [], line = ''; w.forEach(function (x) { if ((line + ' ' + x).trim().length > max) { out.push(line); line = x; } else line = (line + ' ' + x).trim(); }); out.push(line); return out; }
+    function draw() {
+      IT.forEach(function (it, i) {
+        var a = ang + i * Math.PI * 2 / N - Math.PI / 2, x = CX + R * Math.cos(a), y = CY + R * Math.sin(a), on = i === act, r = on ? 62 : 46;
+        ln[i].setAttribute('x1', CX); ln[i].setAttribute('y1', CY); ln[i].setAttribute('x2', x); ln[i].setAttribute('y2', y);
+        var lab = it[0].length > 9 ? it[0].replace(' & ', ' &\n').split('\n') : [it[0]];
+        var tx = lab.map(function (s, k) { return '<tspan x="' + x + '" dy="' + (k ? 17 : (lab.length > 1 ? -4 : 6)) + '">' + s.replace('&', '&amp;') + '</tspan>'; }).join('');
+        g_set(gs[i], '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + (on ? '#0c9c4c' : '#fff') + '"' + (on ? ' stroke="#8be3ae" stroke-width="4"' : '') + '/><text x="' + x + '" y="' + y + '" text-anchor="middle" font-size="' + (on ? 17 : 15) + '" font-weight="700" fill="' + (on ? '#fff' : '#12306b') + '">' + tx + '</text>');
+      });
+      ct.textContent = IT[act][0];
+      var ls = wrap(IT[act][1], 24); cd.innerHTML = ls.map(function (s, k) { return '<tspan x="' + CX + '" y="' + (CY + 24 + k * 19) + '">' + s + '</tspan>'; }).join('');
+    }
+    function g_set(g, h) { g.innerHTML = h; }
+    draw();
+    function toSvg(e) { var m = svg.getScreenCTM(); return m ? { x: (e.clientX - m.e) / m.a, y: (e.clientY - m.f) / m.d } : null; }
+    if (!rm) {
+      svg.addEventListener('pointermove', function (e) {
+        cur = toSvg(e); if (!cur) return; var best = act, bd = 1e9;
+        IT.forEach(function (it, i) { var a = ang + i * Math.PI * 2 / N - Math.PI / 2, d = Math.hypot(CX + R * Math.cos(a) - cur.x, CY + R * Math.sin(a) - cur.y); if (d < bd) { bd = d; best = i; } });
+        if (best !== act) { act = best; } hold = 4;
+      });
+      svg.addEventListener('pointerleave', function () { cur = null; });
+      var acc = 0;
+      var loop = function (now) {
+        if (!running) return; var dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
+        ang += dt * 0.12;
+        if (hold > 0) hold -= dt; else { acc += dt; if (acc > 2.6) { acc = 0; act = (act + 1) % N; } }
+        draw(); requestAnimationFrame(loop);
+      };
+      new IntersectionObserver(function (es) { var v = es[0].isIntersecting; if (v && !running) { running = true; last = performance.now(); requestAnimationFrame(loop); } else if (!v) running = false; }).observe(wh);
     }
   })();
 

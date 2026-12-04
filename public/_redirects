@@ -1,6 +1,8 @@
-/payroll-%26-benefits /payroll-benefits/ 301
-/payroll-&-benefits /payroll-benefits/ 301
-/payroll-%26-benefits/ /payroll-benefits/ 301
+/payroll-%26-benefits /payroll/ 301
+/payroll-&-benefits /payroll/ 301
+/payroll-%26-benefits/ /payroll/ 301
+/payroll-benefits /payroll/ 301
+/payroll-benefits/ /payroll/ 301
 /exigent-insurance https://www.exigentinsurance.com/ 301
 /exigent-insurance/ https://www.exigentinsurance.com/ 301
 /exigent-insurance/* https://www.exigentinsurance.com/ 301

@@ -299,3 +299,12 @@ canvas.net{position:absolute;inset:0;width:100%;height:100%;z-index:-2;display:b
 .badge.in{opacity:1}
 @media(max-width:1000px){.inner.split{grid-template-columns:1fr}.sh-grp{margin-top:20px}}
 @media(max-width:560px){.sh-grp{grid-template-columns:1fr 1fr}.sh-mid{grid-column:1/-1;order:-1;max-width:200px;margin:0 auto}.pc{gap:12px}}
+/* ---- Benefits wheel hero ---- */
+.hero.wheelhero{background:linear-gradient(120deg,#0a1a3c,#12306b 62%,#0c6f6a);padding:80px 0}
+.hero.wheelhero::before{display:none}
+.hero.wheelhero::after{background:radial-gradient(260px circle at var(--mx,72%) var(--my,35%),rgba(139,227,174,.14),transparent 62%)}
+.hero.wheelhero .eyebrow{color:#8be3ae}
+.wheel{width:100%;max-width:600px;height:auto;justify-self:end;display:block;touch-action:manipulation}
+.wheel .w-node{cursor:pointer}
+.wheel text{font-family:"Albert Sans",sans-serif}
+@media(max-width:1000px){.wheel{justify-self:center;max-width:460px;margin-top:10px}}
