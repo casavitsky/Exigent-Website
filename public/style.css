@@ -331,3 +331,14 @@ canvas.net{position:absolute;inset:0;width:100%;height:100%;z-index:-2;display:b
 .brice .av{width:84px;height:84px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;font-size:30px;font-weight:600}
 .brice h3{margin:0 0 4px}.brice p{margin:6px 0}
 @media(max-width:560px){.brice{grid-template-columns:1fr}}
+
+/* ---- leadership team grid ---- */
+.team-card{grid-column:1/-1}
+.team-card>p{max-width:62ch}
+.team{list-style:none;margin:22px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px 22px}
+.team li{display:flex;align-items:center;gap:14px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:#fafcfb;transition:border-color .25s,background .25s,transform .25s}
+.team li:hover{border-color:rgba(12,156,76,.5);background:#fff;transform:translateY(-2px)}
+.team .av{flex:none;width:46px;height:46px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;font-size:16px;font-weight:600;letter-spacing:.02em}
+.team li:nth-child(3n+2) .av{background:var(--green)}.team li:nth-child(3n) .av{background:#3b6fd4}
+.team b{display:block;font-weight:600;color:var(--navy);line-height:1.25}
+.team em{display:block;font-style:normal;font-size:14px;color:#4a5a53;line-height:1.35;margin-top:2px}
