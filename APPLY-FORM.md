@@ -12,7 +12,7 @@ If the email cannot be sent, the applicant sees an error and is asked to try aga
    `public/exigent-recruiting/index.html` (already set to the site key for exigenthr.com).
 2. **Resend**: create an account, add the domain `send.exigenthr.com` (a subdomain, so the main domain's
    SPF/DMARC records stay untouched), add the DNS records Resend shows (DNS only), create an API key.
-3. **Worker settings** (Workers & Pages > exigenthr-site > Settings > Variables and Secrets):
+3. **Worker settings** (Workers & Pages > exigent-website > Settings > Variables and Secrets):
    - Secret `RESEND_API_KEY`: the Resend key
    - Secret `TURNSTILE_SECRET`: the Turnstile secret key
    - Variable `NOTIFY_EMAIL`: the inbox that receives submissions
