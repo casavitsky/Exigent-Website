@@ -111,7 +111,7 @@
 <div class="formcard"><form class="mform" data-mailto="coles@exigenthr.com" data-subject="Website inquiry"><label>Name<input name="name" type="text"></label><label>Email*<input name="email" type="email" required></label><label>Company<input name="company" type="text"></label><label>Message<textarea name="message" rows="4"></textarea></label><button class="btn" type="submit"><span class="roll"><span>Send</span><span aria-hidden="true">Send</span></span><svg class="arr" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><p class="tiny">Submitting opens your email app with this message ready to send.</p></form></div>
 </div></div></section>
 <script>
-document.querySelectorAll('form.mform').forEach(function(f){f.addEventListener('submit',function(e){
+document.querySelectorAll('form.mform[data-mailto]').forEach(function(f){f.addEventListener('submit',function(e){
 e.preventDefault();var d=new FormData(f),l=[];d.forEach(function(v,k){if(v)l.push(k.charAt(0).toUpperCase()+k.slice(1)+': '+v)});
 location.href='mailto:'+f.dataset.mailto+'?subject='+encodeURIComponent(f.dataset.subject)+'&body='+encodeURIComponent(l.join('\n'));});});
 </script>

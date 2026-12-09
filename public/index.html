@@ -104,7 +104,7 @@
 </div>
 </div></div></section>
 <script>
-document.querySelectorAll('form.mform').forEach(function(f){f.addEventListener('submit',function(e){
+document.querySelectorAll('form.mform[data-mailto]').forEach(function(f){f.addEventListener('submit',function(e){
 e.preventDefault();var d=new FormData(f),l=[];d.forEach(function(v,k){if(v)l.push(k.charAt(0).toUpperCase()+k.slice(1)+': '+v)});
 location.href='mailto:'+f.dataset.mailto+'?subject='+encodeURIComponent(f.dataset.subject)+'&body='+encodeURIComponent(l.join('\n'));});});
 </script>
