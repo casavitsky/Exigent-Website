@@ -9,7 +9,6 @@
     "html_handling": "auto-trailing-slash",
     "run_worker_first": ["/api/*"]
   },
-  "r2_buckets": [{ "binding": "RESUMES", "bucket_name": "exigenthr-resumes" }],
   "vars": {
     "FROM_EMAIL": "ExigentHR Applications <applications@send.exigenthr.com>"
   }
