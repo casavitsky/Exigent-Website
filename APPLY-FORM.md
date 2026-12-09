@@ -9,7 +9,7 @@ If the email cannot be sent, the applicant sees an error and is asked to try aga
 
 ## Setup before merging to main
 1. **Turnstile**: Cloudflare > Turnstile > Add widget for `exigenthr.com`. Put the **site key** in
-   `public/exigent-recruiting/index.html` (replace `1x00000000000000000000AA`, the always-pass test key).
+   `public/exigent-recruiting/index.html` (already set to the site key for exigenthr.com).
 2. **Resend**: create an account, add the domain `send.exigenthr.com` (a subdomain, so the main domain's
    SPF/DMARC records stay untouched), add the DNS records Resend shows (DNS only), create an API key.
 3. **Worker settings** (Workers & Pages > exigenthr-site > Settings > Variables and Secrets):
