@@ -1,9 +1,16 @@
 {
   "name": "exigenthr-site",
+  "main": "src/worker.js",
   "compatibility_date": "2026-11-23",
   "assets": {
     "directory": "./public",
+    "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "html_handling": "auto-trailing-slash"
+    "html_handling": "auto-trailing-slash",
+    "run_worker_first": ["/api/*"]
+  },
+  "r2_buckets": [{ "binding": "RESUMES", "bucket_name": "exigenthr-resumes" }],
+  "vars": {
+    "FROM_EMAIL": "ExigentHR Applications <applications@send.exigenthr.com>"
   }
 }
