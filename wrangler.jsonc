@@ -10,6 +10,7 @@
     "run_worker_first": ["/api/*"]
   },
   "vars": {
-    "FROM_EMAIL": "ExigentHR Applications <applications@send.exigenthr.com>"
+    "FROM_EMAIL": "ExigentHR Applications <applications@send.exigenthr.com>",
+    "NOTIFY_EMAIL": "coles@exigenthr.com"
   }
 }
