@@ -35,10 +35,33 @@ function sameOrigin(req, url) {
 }
 
 // Tell the recruiter something happened. Never blocks the client's action.
-function notify(env, ctx, subject, text, replyTo) {
+function notify(env, ctx, subject, text, replyTo, htmlBody) {
   if (!env.NOTIFY_EMAIL) return;
-  const p = sendMail(env, { to: env.NOTIFY_EMAIL, subject, text, replyTo }).catch((e) => console.error(e));
+  const p = sendMail(env, { to: env.NOTIFY_EMAIL, subject, text, html: htmlBody, replyTo }).catch((e) => console.error(e));
   if (ctx && ctx.waitUntil) ctx.waitUntil(p);
+}
+
+// A new Outlook calendar invite, filled in and ready to send (Outlook on the web).
+function outlookInvite({ subject, to, body, startMs, minutes }) {
+  const q = { path: '/calendar/action/compose', rru: 'addevent', subject, body, to };
+  if (startMs) {
+    q.startdt = new Date(startMs).toISOString().replace('.000', '');
+    q.enddt = new Date(startMs + minutes * 60000).toISOString().replace('.000', '');
+  }
+  return 'https://outlook.office.com/calendar/0/deeplink/compose?' + Object.entries(q).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
+}
+
+// Recruiter email with one "Schedule" button per offered time, plus one to pick a different time.
+function scheduleEmail({ lines, slots, tz, times, invite, minutes, portalUrl }) {
+  const opts = slots.map((v, i) => ({ label: times[i], url: outlookInvite({ ...invite, minutes, startMs: wallToUtc(v, tz) }) }));
+  const other = outlookInvite({ ...invite, minutes });
+  const text = `${lines.join('\n')}\n\nSchedule it in Outlook (opens a ready-to-send invite):\n${opts.map((o) => `- ${o.label}: ${o.url}`).join('\n')}\n- Different time: ${other}\n\n${portalUrl}`;
+  const btn = (href, label, solid) => `<a href="${V.esc(href)}" style="display:inline-block;margin:0 8px 8px 0;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:bold;${solid ? 'background:#0c9c4c;color:#fff' : 'background:#fff;color:#0a8642;border:1px solid #0c9c4c'}">${V.esc(label)}</a>`;
+  const htmlBody = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#14201b;line-height:1.6">${lines.map((l) => `<p style="margin:0 0 8px">${V.esc(l)}</p>`).join('')}
+<p style="margin:18px 0 8px"><strong>Schedule it</strong> <span style="color:#5d6b64;font-size:13px">(opens a ready-to-send Outlook invite with ${V.esc(invite.to)} added)</span></p>
+<div>${opts.map((o) => btn(o.url, o.label, true)).join('')}${btn(other, 'Pick a different time', false)}</div>
+<p style="font-size:13px;color:#5d6b64;margin-top:14px">Once you send the invite, it shows on the client's portal calendar after your next sync.</p></div>`;
+  return { text, html: htmlBody };
 }
 
 // Simple fixed-window limiter stored in D1.
@@ -311,7 +334,12 @@ export async function handlePortal(req, env, ctx) {
     if (!topic || !slots.length) return redirect('/portal/calendar');
     const times = slots.map((x) => V.fmtSlot(x, tz));
     await d.prepare('INSERT INTO activity(client_id,kind,body,by_email,created_at) VALUES(?,?,?,?,?)').bind(cid, 'meeting_request', JSON.stringify({ topic, slots, tz, times }), user.email, now()).run();
-    notify(env, ctx, `${user.client.name}: meeting request`, `${user.email} (${user.client.name}) asked to meet.\n\nTopic: ${topic}\nTimes that work: ${times.join('; ')}\n\nThe Recruiting Desk adds a follow-up within a minute.`, user.email);
+    const m = scheduleEmail({
+      lines: [`${user.email} (${user.client.name}) asked to meet.`, `Topic: ${topic}`, `Times that work: ${times.join('; ')}`],
+      slots, tz, times, minutes: 30, portalUrl: url.origin + '/portal',
+      invite: { subject: `${user.client.name} / ExigentHR: ${topic}`, to: user.email, body: `Meeting requested through the ExigentHR Client Portal.\n\nTopic: ${topic}` },
+    });
+    notify(env, ctx, `${user.client.name}: meeting request`, m.text, user.email, m.html);
     return redirect('/portal/calendar?sent=1');
   }
   let cm = path.match(/^\/portal\/calendar\/([^/]+)\.ics$/);
@@ -385,8 +413,18 @@ export async function handlePortal(req, env, ctx) {
         d.prepare('UPDATE candidates SET client_decision=?, client_decision_at=? WHERE submittal_id=?').bind(decision, t, c.submittal_id),
         d.prepare('INSERT INTO activity(client_id,kind,submittal_id,job_id,body,by_email,created_at) VALUES(?,?,?,?,?,?,?)').bind(cid, decision, c.submittal_id, c.job_id, JSON.stringify(body), user.email, t),
       ]);
-      notify(env, ctx, `${user.client.name}: ${decision === 'interview' ? 'interview requested' : 'passed'} on ${c.name}`,
-        `${user.email} (${user.client.name}) ${decision === 'interview' ? 'asked to interview' : 'passed on'} ${c.name}.${extra}\n${note ? '\nNote: ' + note + '\n' : ''}\nThe Recruiting Desk picks this up within a minute.`, user.email);
+      if (decision === 'interview') {
+        const job = await d.prepare('SELECT title FROM jobs WHERE id=?').bind(c.job_id).first();
+        const role = (job && job.title) || 'the role';
+        const m = scheduleEmail({
+          lines: [`${user.email} (${user.client.name}) asked to interview ${c.name} for ${role}.`, body.times ? `Times that work: ${body.times.join('; ')}` : 'No times offered yet.', ...(note ? [`Note: ${note}`] : [])],
+          slots: body.slots || [], tz: body.tz || 'America/New_York', times: body.times || [], minutes: 60, portalUrl: url.origin + '/portal',
+          invite: { subject: `Interview: ${c.name} for ${role} (${user.client.name})`, to: user.email, body: `Interview requested through the ExigentHR Client Portal.${note ? '\n\nClient note: ' + note : ''}\n\nAdd ${c.name} before sending.` },
+        });
+        notify(env, ctx, `${user.client.name}: interview requested on ${c.name}`, m.text, user.email, m.html);
+      } else {
+        notify(env, ctx, `${user.client.name}: passed on ${c.name}`, `${user.email} (${user.client.name}) passed on ${c.name}.${extra}\n${note ? '\nNote: ' + note + '\n' : ''}\nThe Recruiting Desk picks this up within a minute.`, user.email);
+      }
       return redirect(`/portal/candidates/${encodeURIComponent(c.submittal_id)}?done=${decision}`);
     }
     if (action === 'rating' && req.method === 'POST') {
