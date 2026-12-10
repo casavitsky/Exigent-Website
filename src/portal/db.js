@@ -17,6 +17,8 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS sessions (id_hash TEXT PRIMARY KEY, email TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS web_resumes (id TEXT PRIMARY KEY, name TEXT, type TEXT, data BLOB NOT NULL, created_at TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS passwords (email TEXT PRIMARY KEY, hash TEXT NOT NULL, salt TEXT NOT NULL, iter INTEGER NOT NULL, updated_at TEXT)`,
+  `CREATE TABLE IF NOT EXISTS client_settings (client_id TEXT PRIMARY KEY, booking_url TEXT)`,
+  `CREATE TABLE IF NOT EXISTS alerts (submittal_id TEXT PRIMARY KEY, sent_at TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS login_attempts (key TEXT PRIMARY KEY, count INTEGER NOT NULL, window_start INTEGER NOT NULL)`,
 ];
 

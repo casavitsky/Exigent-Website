@@ -66,3 +66,10 @@ run `npx wrangler dev --local`. Sign-in links are printed to the console instead
 A client's first sign-in is always the emailed link. Right after it, the portal asks them to set a password (they can skip). From then on they sign in with email and password on /portal and stay signed in on that device for 30 days. "Email me a sign-in link" stays on the sign-in page for first-timers and forgotten passwords. Passwords are stored as salted PBKDF2 hashes in D1 (`passwords` table). Changing a password signs out other devices. Turning a client's access off blocks password sign-in too. Password attempts are limited to 6 per email and 20 per IP every 15 minutes.
 
 The Recruiting Desk checks for client actions every minute while it is open.
+
+## New-candidate emails, interview times, pass reasons, comparison
+
+- **New-candidate emails**: after a confirmed sync, the desk calls `send_candidate_alerts` with the candidates that sync added. Each active contact gets one email per sync listing the new candidates by role (current title and location, no names), with a button to the role. A candidate is only announced once (`alerts` table). Turn it off per client with the checkbox on the client's portal panel.
+- **Interview requests** offer up to three times (in the client's own time zone) plus your booking link, which the desk sends from your outreach settings.
+- **Passing** requires a reason (compensation, experience, industry, location, fit, role filled, other). The desk records it on the submittal.
+- **Compare side by side** on each role with two or more candidates.

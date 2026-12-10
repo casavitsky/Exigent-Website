@@ -10,6 +10,7 @@
 
 import { db, now, sha256, randomToken, hashPassword, checkPassword } from './db.js';
 import { handleMcp } from './mcp.js';
+import { sendMail } from './mail.js';
 import * as V from './views.js';
 
 const SESSION_DAYS = 30;
@@ -31,18 +32,6 @@ function cookieValue(req, name) {
 function sameOrigin(req, url) {
   const o = req.headers.get('origin');
   return !o || o === url.origin;
-}
-
-async function sendMail(env, { to, subject, text, html: body, replyTo }) {
-  if (!env.RESEND_API_KEY) { console.error('RESEND_API_KEY missing'); return false; }
-  const from = env.PORTAL_FROM_EMAIL || 'ExigentHR Recruiting <portal@send.exigenthr.com>';
-  const r = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ from, to: Array.isArray(to) ? to : [to], subject, text, ...(body ? { html: body } : {}), ...(replyTo ? { reply_to: replyTo } : {}) }),
-  });
-  if (!r.ok) console.error('Resend failed', r.status, await r.text().catch(() => ''));
-  return r.ok;
 }
 
 // Tell the recruiter something happened. Never blocks the client's action.
@@ -153,12 +142,15 @@ async function loadCandidate(d, user, id) {
   return d.prepare('SELECT * FROM candidates WHERE submittal_id=? AND client_id=?').bind(id, user.client.id).first();
 }
 
-async function candidateView(d, user, c, flash) {
+async function candidateView(d, user, c, flash, error) {
   const job = await d.prepare('SELECT * FROM jobs WHERE id=? AND client_id=?').bind(c.job_id, user.client.id).first();
-  const rows = (await d.prepare("SELECT body, by_email, created_at FROM activity WHERE client_id=? AND submittal_id=? AND kind IN ('comment','interview','pass') ORDER BY id").bind(user.client.id, c.submittal_id).all()).results || [];
+  const rows = (await d.prepare("SELECT kind, body, by_email, created_at FROM activity WHERE client_id=? AND submittal_id=? AND kind IN ('comment','interview','pass') ORDER BY id").bind(user.client.id, c.submittal_id).all()).results || [];
   const comments = rows.map((r) => { const b = JSON.parse(r.body || '{}'); return { by_email: r.by_email, created_at: r.created_at, text: b.text || b.note || '' }; }).filter((m) => m.text);
+  const last = [...rows].reverse().find((r) => r.kind === c.client_decision);
+  const decided = last ? JSON.parse(last.body || '{}') : null;
   const hasResume = !!(await d.prepare('SELECT 1 FROM resumes WHERE submittal_id=?').bind(c.submittal_id).first());
-  return html(V.candidatePage({ client: user.client, email: user.email, job, c, comments, flash, hasResume }));
+  const st = await d.prepare('SELECT booking_url FROM client_settings WHERE client_id=?').bind(user.client.id).first();
+  return html(V.candidatePage({ client: user.client, email: user.email, job, c, comments, flash, error, hasResume, decided, bookingUrl: st && st.booking_url }), error ? 400 : 200);
 }
 
 export async function handlePortal(req, env, ctx) {
@@ -218,7 +210,15 @@ export async function handlePortal(req, env, ctx) {
     return html(V.dashboard({ client: user.client, email: user.email, jobs, cands, flash, hasPassword }));
   }
 
-  let m = path.match(/^\/portal\/jobs\/([^/]+)$/);
+  let m = path.match(/^\/portal\/jobs\/([^/]+)\/compare$/);
+  if (m && req.method === 'GET') {
+    const job = await d.prepare('SELECT * FROM jobs WHERE id=? AND client_id=?').bind(decodeURIComponent(m[1]), cid).first();
+    if (!job) return redirect('/portal');
+    const cands = (await d.prepare('SELECT c.*, (SELECT 1 FROM resumes r WHERE r.submittal_id=c.submittal_id) AS has_resume FROM candidates c WHERE c.job_id=? AND c.client_id=?').bind(job.id, cid).all()).results || [];
+    return html(V.comparePage({ client: user.client, email: user.email, job, cands, all: url.searchParams.get('all') === '1' }));
+  }
+
+  m = path.match(/^\/portal\/jobs\/([^/]+)$/);
   if (m && req.method === 'GET') {
     const job = await d.prepare('SELECT * FROM jobs WHERE id=? AND client_id=?').bind(decodeURIComponent(m[1]), cid).first();
     if (!job) return redirect('/portal');
@@ -248,12 +248,23 @@ export async function handlePortal(req, env, ctx) {
       if (!['interview', 'pass'].includes(decision) || c.client_decision || !['Submitted', 'Client review'].includes(c.stage)) return redirect(`/portal/candidates/${encodeURIComponent(c.submittal_id)}`);
       const note = clean(form.get('note'), 2000);
       const t = now();
+      const body = { note };
+      let extra = '';
+      if (decision === 'interview') {
+        const tz = /^[A-Za-z_]{1,30}(\/[A-Za-z_+\-0-9]{1,40}){0,2}$/.test(String(form.get('tz') || '')) ? String(form.get('tz')) : 'America/New_York';
+        const slots = form.getAll('slot').map((v) => String(v)).filter((v) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v)).slice(0, 3);
+        if (slots.length) { body.slots = slots; body.tz = tz; body.times = slots.map((x) => V.fmtSlot(x, tz)); extra = '\nTimes that work: ' + body.times.join('; '); }
+      } else {
+        const reason = V.PASS_REASONS.includes(String(form.get('reason') || '')) ? String(form.get('reason')) : '';
+        if (!reason) return candidateView(d, user, c, '', 'Pick a reason so your recruiter can adjust the search.');
+        body.reason = reason; extra = '\nReason: ' + reason;
+      }
       await d.batch([
         d.prepare('UPDATE candidates SET client_decision=?, client_decision_at=? WHERE submittal_id=?').bind(decision, t, c.submittal_id),
-        d.prepare('INSERT INTO activity(client_id,kind,submittal_id,job_id,body,by_email,created_at) VALUES(?,?,?,?,?,?,?)').bind(cid, decision, c.submittal_id, c.job_id, JSON.stringify({ note }), user.email, t),
+        d.prepare('INSERT INTO activity(client_id,kind,submittal_id,job_id,body,by_email,created_at) VALUES(?,?,?,?,?,?,?)').bind(cid, decision, c.submittal_id, c.job_id, JSON.stringify(body), user.email, t),
       ]);
       notify(env, ctx, `${user.client.name}: ${decision === 'interview' ? 'interview requested' : 'passed'} on ${c.name}`,
-        `${user.email} (${user.client.name}) ${decision === 'interview' ? 'asked to interview' : 'passed on'} ${c.name}.\n${note ? '\nNote: ' + note + '\n' : ''}\nThe Recruiting Desk picks this up within a minute.`, user.email);
+        `${user.email} (${user.client.name}) ${decision === 'interview' ? 'asked to interview' : 'passed on'} ${c.name}.${extra}\n${note ? '\nNote: ' + note + '\n' : ''}\nThe Recruiting Desk picks this up within a minute.`, user.email);
       return redirect(`/portal/candidates/${encodeURIComponent(c.submittal_id)}?done=${decision}`);
     }
     if (action === 'comment' && req.method === 'POST') {

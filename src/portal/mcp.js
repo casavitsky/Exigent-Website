@@ -3,6 +3,8 @@
 // custom connector named "ExigentHR Portal"; the desk calls these tools through it.
 
 import { db, now, timingSafeEqual } from './db.js';
+import { sendMail } from './mail.js';
+import { esc } from './views.js';
 
 const MAX_RESUME_BYTES = 1_900_000; // D1 rows top out at 2 MB
 const s = (v, max = 500) => (v == null ? null : String(v).slice(0, max));
@@ -43,6 +45,11 @@ const TOOLS = [
     inputSchema: { type: 'object', required: ['clientId', 'active'], properties: { clientId: { type: 'string' }, active: { type: 'boolean' } } },
   },
   {
+    name: 'send_candidate_alerts',
+    description: 'Email a client\'s portal contacts about newly submitted candidates (call after sync_client and resume uploads, with the ids sync_client returned in newCandidates). Each candidate is only ever announced once.',
+    inputSchema: { type: 'object', required: ['clientId', 'submittalIds'], properties: { clientId: { type: 'string' }, submittalIds: { type: 'array', items: { type: 'string' } } } },
+  },
+  {
     name: 'get_web_resume',
     description: 'Fetch the resume file from a website application by its Resume ID (from the "Resume submission from exigenthr.com" email). Returns name, type and base64 data.',
     inputSchema: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } },
@@ -60,6 +67,9 @@ async function syncClient(d, a) {
   if (!cid || !cl.name) throw new Error('client.id and client.name are required');
   const t = now();
   const stmts = [d.prepare('INSERT INTO clients(id,name,active,updated_at) VALUES(?,?,1,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name, active=1, updated_at=excluded.updated_at').bind(cid, s(cl.name, 200), t)];
+  const booking = /^https:\/\/[^\s"<>]{4,500}$/.test(String(cl.bookingUrl || '')) ? String(cl.bookingUrl) : null;
+  stmts.push(d.prepare('INSERT INTO client_settings(client_id,booking_url) VALUES(?,?) ON CONFLICT(client_id) DO UPDATE SET booking_url=excluded.booking_url').bind(cid, booking));
+  const before = new Set(((await d.prepare('SELECT submittal_id FROM candidates WHERE client_id=?').bind(cid).all()).results || []).map((r) => r.submittal_id));
 
   // Contacts: the list is the whole set of people who may sign in for this client.
   const emails = [];
@@ -109,7 +119,8 @@ async function syncClient(d, a) {
       await d.prepare('UPDATE candidates SET resume_key=? WHERE submittal_id=?').bind('pending:' + want.get(id), id).run();
     }
   }
-  return { ok: true, client: cid, contacts: emails.length, jobs: jobIds.length, candidates: subIds.length, needsResume: needs };
+  const newCandidates = (a.candidates || []).filter((c) => c.submittalId && !before.has(String(c.submittalId)) && ['Submitted', 'Client review'].includes(c.stage)).map((c) => String(c.submittalId));
+  return { ok: true, client: cid, contacts: emails.length, jobs: jobIds.length, candidates: subIds.length, needsResume: needs, newCandidates };
 }
 
 async function uploadResume(d, a) {
@@ -132,6 +143,38 @@ async function getActivity(d, a) {
   const limit = Math.min(Math.max(n(a.limit) || 100, 1), 500);
   const rows = (await d.prepare('SELECT a.id, a.client_id, cl.name AS client_name, a.kind, a.submittal_id, a.job_id, a.body, a.by_email, a.created_at, c.name AS candidate_name FROM activity a LEFT JOIN clients cl ON cl.id=a.client_id LEFT JOIN candidates c ON c.submittal_id=a.submittal_id WHERE a.synced=0 ORDER BY a.id LIMIT ?').bind(limit).all()).results || [];
   return { activity: rows.map((r) => ({ id: r.id, clientId: r.client_id, clientName: r.client_name, kind: r.kind, submittalId: r.submittal_id, jobId: r.job_id, candidateName: r.candidate_name, by: r.by_email, at: r.created_at, ...JSON.parse(r.body || '{}') })) };
+}
+
+// Emails each active contact once about candidates they haven't been told about yet.
+async function sendAlerts(d, a, env) {
+  const cid = s(a.clientId, 120);
+  const ids = [...new Set((a.submittalIds || []).map((x) => String(x)))].slice(0, 200);
+  if (!cid || !ids.length) return { ok: true, emailed: 0, candidates: 0 };
+  const ph = ids.map(() => '?').join(',');
+  const cands = (await d.prepare(`SELECT c.submittal_id, c.title, c.location, c.job_id, j.title AS job_title FROM candidates c LEFT JOIN jobs j ON j.id=c.job_id
+    WHERE c.client_id=? AND c.submittal_id IN (${ph}) AND c.stage IN ('Submitted','Client review') AND c.submittal_id NOT IN (SELECT submittal_id FROM alerts)`).bind(cid, ...ids).all()).results || [];
+  if (!cands.length) return { ok: true, emailed: 0, candidates: 0 };
+  const contacts = (await d.prepare('SELECT c.email, c.name FROM contacts c JOIN clients cl ON cl.id=c.client_id WHERE c.client_id=? AND c.active=1 AND cl.active=1').bind(cid).all()).results || [];
+  if (!contacts.length) return { ok: true, emailed: 0, candidates: 0, note: 'No active portal contacts' };
+  const base = env.PORTAL_BASE_URL || 'https://exigenthr.com';
+  const byJob = new Map();
+  for (const c of cands) { if (!byJob.has(c.job_id)) byJob.set(c.job_id, { title: c.job_title || 'Open role', list: [] }); byJob.get(c.job_id).list.push(c); }
+  const n = cands.length;
+  const jobs = [...byJob.entries()];
+  const subject = jobs.length === 1 ? `${n} new candidate${n === 1 ? '' : 's'} for ${jobs[0][1].title}` : `${n} new candidates to review`;
+  const line = (c) => [c.title || 'Candidate', c.location].filter(Boolean).join(', ');
+  const text = (first) => `Hi${first ? ' ' + first : ''},\n\nYour recruiter just sent over ${n === 1 ? 'a new candidate' : n + ' new candidates'} in the ExigentHR Client Portal.\n\n${jobs.map(([id, j]) => `${j.title}\n${j.list.map((c) => '  • ' + line(c)).join('\n')}\n  ${base}/portal/jobs/${encodeURIComponent(id)}`).join('\n\n')}\n\nOpen a profile to see the full write-up and resume, then request an interview or pass.\n\nExigentHR Recruiting`;
+  const html = (first) => `<div style="font-family:Arial,sans-serif;font-size:15px;color:#14201b;line-height:1.6"><p>Hi${first ? ' ' + esc(first) : ''},</p><p>Your recruiter just sent over ${n === 1 ? 'a new candidate' : n + ' new candidates'} in the ExigentHR Client Portal.</p>${jobs.map(([id, j]) => `<p style="margin:18px 0 6px"><strong>${esc(j.title)}</strong></p><ul style="margin:0 0 8px;padding-left:20px">${j.list.map((c) => `<li>${esc(line(c))}</li>`).join('')}</ul><p style="margin:0 0 6px"><a href="${esc(base)}/portal/jobs/${encodeURIComponent(id)}" style="display:inline-block;background:#0c9c4c;color:#fff;text-decoration:none;font-weight:bold;padding:10px 18px;border-radius:8px">Review candidates</a></p>`).join('')}<p style="font-size:13px;color:#5d6b64;margin-top:18px">Open a profile to see the full write-up and resume, then request an interview or pass.</p><p>ExigentHR Recruiting</p></div>`;
+  let emailed = 0;
+  for (const c of contacts) {
+    const first = (c.name || '').trim().split(/\s+/)[0] || '';
+    if (await sendMail(env, { to: c.email, subject, text: text(first), html: html(first), replyTo: env.NOTIFY_EMAIL })) emailed++;
+  }
+  if (emailed) {
+    const t = now();
+    await d.batch(cands.map((c) => d.prepare('INSERT OR IGNORE INTO alerts(submittal_id,sent_at) VALUES(?,?)').bind(c.submittal_id, t)));
+  }
+  return { ok: true, emailed, candidates: emailed ? cands.length : 0 };
 }
 
 async function markSynced(d, a) {
@@ -172,13 +215,13 @@ async function getWebResume(d, a) {
   return { id, name: r.name, type: r.type, bytes: u.length, dataBase64: btoa(bin) };
 }
 
-const HANDLERS = { get_web_resume: getWebResume, sync_client: syncClient, upload_resume: uploadResume, get_client_activity: getActivity, mark_activity_synced: markSynced, set_client_access: setAccess, list_portal_clients: (d) => listClients(d) };
+const HANDLERS = { send_candidate_alerts: sendAlerts, get_web_resume: getWebResume, sync_client: syncClient, upload_resume: uploadResume, get_client_activity: getActivity, mark_activity_synced: markSynced, set_client_access: setAccess, list_portal_clients: (d) => listClients(d) };
 
 const rpc = (id, result) => ({ jsonrpc: '2.0', id, result });
 const rpcErr = (id, code, message) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message } });
 const out = (obj, status = 200) => new Response(obj == null ? null : JSON.stringify(obj), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
-async function dispatch(d, msg) {
+async function dispatch(d, msg, env) {
   const { id, method, params = {} } = msg || {};
   if (method === 'initialize') {
     const v = ['2025-06-18', '2025-03-26', '2024-11-05'].includes(params.protocolVersion) ? params.protocolVersion : '2025-06-18';
@@ -191,7 +234,7 @@ async function dispatch(d, msg) {
     const h = HANDLERS[params.name];
     if (!h) return rpcErr(id, -32602, `Unknown tool ${params.name}`);
     try {
-      const r = await h(d, params.arguments || {});
+      const r = await h(d, params.arguments || {}, env);
       return rpc(id, { content: [{ type: 'text', text: JSON.stringify(r) }], structuredContent: r });
     } catch (e) {
       return rpc(id, { content: [{ type: 'text', text: String(e.message || e) }], isError: true });
@@ -208,9 +251,9 @@ export async function handleMcp(req, env, secret) {
   try { body = await req.json(); } catch { return out(rpcErr(null, -32700, 'Parse error'), 400); }
   const d = await db(env);
   if (Array.isArray(body)) {
-    const res = (await Promise.all(body.map((m) => dispatch(d, m)))).filter(Boolean);
+    const res = (await Promise.all(body.map((m) => dispatch(d, m, env)))).filter(Boolean);
     return res.length ? out(res) : new Response(null, { status: 202 });
   }
-  const r = await dispatch(d, body);
+  const r = await dispatch(d, body, env);
   return r ? out(r) : new Response(null, { status: 202 });
 }

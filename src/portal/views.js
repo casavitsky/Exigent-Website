@@ -2,6 +2,14 @@
 
 export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+export const PASS_REASONS = ['Compensation', 'Experience or skills', 'Industry background', 'Location or commute', 'Culture or team fit', 'Role filled or on hold', 'Other'];
+const TZ_ABBR = { 'America/New_York': 'ET', 'America/Detroit': 'ET', 'America/Indiana/Indianapolis': 'ET', 'America/Chicago': 'CT', 'America/Denver': 'MT', 'America/Phoenix': 'MST', 'America/Los_Angeles': 'PT', 'America/Anchorage': 'AKT', 'Pacific/Honolulu': 'HT' };
+// "2026-12-15T14:00" typed in the client's time zone -> "Tue, Dec 15, 2:00 PM ET"
+export function fmtSlot(v, tz) {
+  const dt = new Date(v + ':00Z');
+  if (isNaN(dt)) return v;
+  return dt.toLocaleString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' ' + (TZ_ABBR[tz] || tz);
+}
 const money = (n) => (n == null || n === '' || isNaN(n) ? '' : '$' + Math.round(Number(n)).toLocaleString('en-US'));
 export const range = (a, b) => (a && b ? `${money(a)} – ${money(b)}` : money(a || b));
 const fmtDate = (s) => {
@@ -134,17 +142,17 @@ export function jobPage({ client, email, job, cands }) {
 <div class="card"><div class="row"><h1 style="margin:0">${esc(job.title)}</h1>${job.status !== 'Open' ? pill({ label: job.status === 'Requested' ? 'Request received' : job.status, tone: 'mute' }) : ''}</div>
 <div class="s" style="margin-top:6px">${esc([job.location, job.workplace, range(job.salary_min, job.salary_max)].filter(Boolean).join(' · '))}${job.opened_on ? ' · Opened ' + esc(fmtDate(job.opened_on)) : ''}</div>
 ${job.description ? `<details style="margin-top:12px"><summary style="cursor:pointer">Role details</summary><div class="pre" style="margin-top:8px">${esc(job.description)}</div></details>` : ''}</div>
-<div class="card"><h2>Candidates</h2>${sorted.length ? `<ul class="list">${sorted.map((c) => candRow(c)).join('')}</ul>` : `<div class="empty">No candidates submitted yet. You'll get an email as soon as we send someone over.</div>`}</div>`,
+<div class="card"><div class="row"><h2 style="margin:0">Candidates</h2>${cands.length >= 2 ? `<a class="btn quiet" href="/portal/jobs/${encodeURIComponent(job.id)}/compare" style="margin-left:auto;padding:7px 14px;font-size:14px">Compare side by side</a>` : ''}</div><div style="margin-top:10px"></div>${sorted.length ? `<ul class="list">${sorted.map((c) => candRow(c)).join('')}</ul>` : `<div class="empty">No candidates submitted yet. You'll get an email as soon as we send someone over.</div>`}</div>`,
   });
 }
 
-export function candidatePage({ client, email, job, c, comments, flash, hasResume }) {
+export function candidatePage({ client, email, job, c, comments, flash, error, hasResume, decided, bookingUrl }) {
   const st = clientStatus(c);
   const canDecide = ['Submitted', 'Client review'].includes(c.stage) && !c.client_decision;
   return page({
     title: c.name, client, email,
     body: `<div class="crumb"><a href="/portal">All roles</a> / ${job ? `<a href="/portal/jobs/${encodeURIComponent(job.id)}">${esc(job.title)}</a>` : ''}</div>
-${flash ? `<div class="note">${esc(flash)}</div>` : ''}
+${flash ? `<div class="note">${esc(flash)}</div>` : ''}${error ? `<div class="err">${esc(error)}</div>` : ''}
 <div class="grid two"><div>
 <div class="card"><div class="row"><h1 style="margin:0">${esc(c.name)}</h1>${pill(st)}</div>
 <div class="s" style="margin-top:4px">${esc([c.title, c.employer].filter(Boolean).join(' at '))}</div>
@@ -155,10 +163,20 @@ ${hasResume ? `<div style="margin-top:18px"><a class="btn ghost" href="/portal/c
 <div class="card"><h2>Comments</h2>${comments.length ? comments.map((m) => `<div class="comment"><div class="s">${esc(m.by_email)} · ${esc(fmtDate(m.created_at))}</div><div class="pre">${esc(m.text)}</div></div>`).join('') : '<div class="empty">No comments yet.</div>'}
 <form method="post" action="/portal/candidates/${encodeURIComponent(c.submittal_id)}/comment"><label for="cm">Add a comment for your recruiter</label><textarea id="cm" name="text" required maxlength="4000" placeholder="Questions, interview feedback, availability…"></textarea>
 <div style="margin-top:10px"><button class="btn quiet" type="submit">Send comment</button></div></form></div></div>
-<div><div class="card"><h2>Your decision</h2>${canDecide ? `<p class="s">Let us know how you'd like to move forward. Your recruiter is notified right away.</p>
-<form method="post" action="/portal/candidates/${encodeURIComponent(c.submittal_id)}/decision"><label for="dn">Note (optional)</label><textarea id="dn" name="note" maxlength="2000" style="min-height:80px" placeholder="Interview times that work, or why it's not a fit"></textarea>
-<div class="row" style="margin-top:12px"><button class="btn" name="decision" value="interview" type="submit">Request interview</button><button class="btn quiet" name="decision" value="pass" type="submit">Pass</button></div></form>`
-      : `<p>${st.label === 'Interview requested' ? "You asked to interview this candidate. Your recruiter will reach out to schedule." : st.label === 'Passed' ? 'You passed on this candidate.' : `Status: <strong>${esc(st.label)}</strong>. Your recruiter will keep this updated.`}</p>`}</div></div></div>`,
+<div><div class="card"><h2>Your decision</h2>${canDecide ? `<form method="post" action="/portal/candidates/${encodeURIComponent(c.submittal_id)}/decision"><input type="hidden" name="decision" value="interview"><input type="hidden" name="tz" class="tzf" value="America/New_York">
+<h3 style="margin:0">Request an interview</h3><p class="s" style="margin-top:4px">Offer up to three times that work. Your recruiter confirms with the candidate and sends the invite.</p>
+${[1, 2, 3].map((i) => `<label for="slot${i}">Option ${i}${i > 1 ? ' (optional)' : ''}</label><input id="slot${i}" name="slot" type="datetime-local" step="900">`).join('')}
+<div class="s tzl" style="margin-top:4px">Times are in Eastern Time.</div>
+${bookingUrl ? `<p class="s" style="margin-top:10px">Rather talk it through first? <a href="${esc(bookingUrl)}" target="_blank" rel="noopener">Pick a time on your recruiter's calendar</a>.</p>` : ''}
+<label for="dn">Note (optional)</label><textarea id="dn" name="note" maxlength="2000" style="min-height:70px" placeholder="Who's interviewing, phone or on-site, anything to prep"></textarea>
+<div style="margin-top:12px"><button class="btn" type="submit">Request interview</button></div></form>
+<form method="post" action="/portal/candidates/${encodeURIComponent(c.submittal_id)}/decision" style="border-top:1px solid var(--line);margin-top:22px;padding-top:16px"><input type="hidden" name="decision" value="pass">
+<h3 style="margin:0">Not a fit?</h3><label for="rs">Main reason</label><select id="rs" name="reason" required><option value="">Choose a reason</option>${PASS_REASONS.map((r) => `<option>${esc(r)}</option>`).join('')}</select>
+<label for="pn">Anything else? (optional)</label><textarea id="pn" name="note" maxlength="2000" style="min-height:60px" placeholder="Helps us tighten the search"></textarea>
+<div style="margin-top:12px"><button class="btn quiet" type="submit">Pass on this candidate</button></div></form>
+<script>(function(){try{var z=Intl.DateTimeFormat().resolvedOptions().timeZone;if(!z)return;document.querySelectorAll('.tzf').forEach(function(e){e.value=z});var n=new Date().toLocaleTimeString('en-US',{timeZoneName:'short'}).split(' ').pop();document.querySelectorAll('.tzl').forEach(function(e){e.textContent='Times are in your time zone ('+n+').'})}catch(e){}})();</script>`
+      : `<p>${st.label === 'Interview requested' ? "You asked to interview this candidate. Your recruiter will reach out to confirm." : st.label === 'Passed' ? 'You passed on this candidate.' : `Status: <strong>${esc(st.label)}</strong>. Your recruiter will keep this updated.`}</p>
+${decided && decided.times && decided.times.length ? `<div class="s">Times you offered:</div><ul style="margin:4px 0 0;padding-left:20px">${decided.times.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}${decided && decided.reason ? `<div class="s">Reason: ${esc(decided.reason)}</div>` : ''}`}</div></div></div>`,
   });
 }
 
@@ -194,5 +212,32 @@ ${flash ? `<div class="note">${esc(flash)}</div>` : ''}${error ? `<div class="er
 <label for="confirm">Confirm password</label><input id="confirm" name="confirm" type="password" autocomplete="new-password" minlength="10" required>
 <div style="margin-top:16px"><button class="btn" type="submit" style="width:100%">Save password</button></div></form>
 <p class="s" style="text-align:center;margin-top:12px"><a href="/portal">${welcome ? 'Skip for now' : 'Back to the portal'}</a></p></div></div>`,
+  });
+}
+
+export function comparePage({ client, email, job, cands, all }) {
+  const order = { 'Awaiting your review': 0, 'Interview requested': 1, Interviewing: 2, 'Offer stage': 3, Hired: 4, Passed: 9 };
+  const passed = cands.filter((c) => clientStatus(c).label === 'Passed').length;
+  const list = cands.filter((c) => all || clientStatus(c).label !== 'Passed').sort((a, b) => (order[clientStatus(a).label] ?? 5) - (order[clientStatus(b).label] ?? 5));
+  const href = (c) => `/portal/candidates/${encodeURIComponent(c.submittal_id)}`;
+  const row = (label, f) => `<tr><th scope="row">${label}</th>${list.map((c) => `<td>${f(c)}</td>`).join('')}</tr>`;
+  const clip = (t) => (t ? `<div class="clip pre">${esc(t)}</div>` : '<span class="s">None</span>');
+  return page({
+    title: 'Compare · ' + job.title, client, email,
+    body: `<style>.cmp{overflow-x:auto;-webkit-overflow-scrolling:touch}.cmp table{border-collapse:separate;border-spacing:0;min-width:100%}.cmp th,.cmp td{vertical-align:top;text-align:left;padding:12px 14px;border-top:1px solid var(--line);font-size:14px;min-width:230px;max-width:300px}
+.cmp th[scope=row]{position:sticky;left:0;background:#fff;min-width:110px;max-width:130px;color:var(--mute);font-weight:600;z-index:1}.cmp thead td{border-top:0}.cmp .clip{max-height:11em;overflow:auto}</style>
+<div class="crumb"><a href="/portal/jobs/${encodeURIComponent(job.id)}">← ${esc(job.title)}</a></div>
+<div class="card"><div class="row"><h1 style="margin:0">Compare candidates</h1>${passed ? `<a href="?all=${all ? '0' : '1'}" style="margin-left:auto" class="s">${all ? 'Hide' : 'Show'} ${passed} passed</a>` : ''}</div>
+<div class="s" style="margin-top:4px">${esc(job.title)}${job.location ? ' · ' + esc(job.location) : ''}</div>
+${list.length ? `<div class="cmp" style="margin-top:14px"><table><thead><tr><th scope="row"></th>${list.map((c) => `<td><a href="${href(c)}" style="font-weight:700;font-size:16px">${esc(c.name)}</a><div style="margin-top:6px">${pill(clientStatus(c))}</div></td>`).join('')}</tr></thead><tbody>
+${row('Current role', (c) => esc([c.title, c.employer].filter(Boolean).join(' at ')) || '<span class="s">Not listed</span>')}
+${row('Location', (c) => esc(c.location || '') || '<span class="s">Not listed</span>')}
+${row('Target pay', (c) => (c.desired_comp ? esc(money(c.desired_comp)) : '<span class="s">Not listed</span>'))}
+${row('Submitted', (c) => (c.submitted_on ? esc(fmtDate(c.submitted_on)) : ''))}
+${row('Summary', (c) => clip(c.summary))}
+${row('Highlights', (c) => clip(c.highlights))}
+${row('Resume', (c) => (c.has_resume ? `<a href="${href(c)}/resume">Download</a>` : '<span class="s">Not yet</span>'))}
+${row('', (c) => `<a class="btn quiet" href="${href(c)}" style="padding:7px 14px;font-size:14px">Open profile</a>`)}
+</tbody></table></div>` : '<div class="empty" style="margin-top:12px">No candidates to compare.</div>'}</div>`,
   });
 }
