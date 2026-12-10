@@ -197,7 +197,8 @@ async function candidateView(d, user, c, flash, error) {
   const decided = last ? JSON.parse(last.body || '{}') : null;
   const hasResume = !!(await d.prepare('SELECT 1 FROM resumes WHERE submittal_id=?').bind(c.submittal_id).first());
   const st = await d.prepare('SELECT booking_url FROM client_settings WHERE client_id=?').bind(user.client.id).first();
-  return html(V.candidatePage({ client: user.client, email: user.email, job, c, comments, flash, error, hasResume, decided, bookingUrl: st && st.booking_url }), error ? 400 : 200);
+  const interviews = (await d.prepare("SELECT * FROM events WHERE client_id=? AND submittal_id=? AND kind='interview' AND start_at>=? ORDER BY start_at").bind(user.client.id, c.submittal_id, todayET() + 'T00:00').all()).results || [];
+  return html(V.candidatePage({ client: user.client, email: user.email, job, c, comments, flash, error, hasResume, decided, bookingUrl: st && st.booking_url, interviews }), error ? 400 : 200);
 }
 
 export async function handlePortal(req, env, ctx) {

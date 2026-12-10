@@ -186,7 +186,7 @@ ${job.description ? `<details style="margin-top:12px"><summary style="cursor:poi
   });
 }
 
-export function candidatePage({ client, email, job, c, comments, flash, error, hasResume, decided, bookingUrl }) {
+export function candidatePage({ client, email, job, c, comments, flash, error, hasResume, decided, bookingUrl, interviews = [] }) {
   const st = clientStatus(c);
   const canDecide = ['Submitted', 'Client review'].includes(c.stage) && !c.client_decision;
   return page({
@@ -204,7 +204,7 @@ ${hasResume ? `<div style="margin-top:18px"><a class="btn ghost" href="/portal/c
 <div class="card"><h2>Comments</h2>${comments.length ? comments.map((m) => `<div class="comment"><div class="s">${esc(m.by_email)} · ${esc(fmtDate(m.created_at))}</div><div class="pre">${esc(m.text)}</div></div>`).join('') : '<div class="empty">No comments yet.</div>'}
 <form method="post" action="/portal/candidates/${encodeURIComponent(c.submittal_id)}/comment"><label for="cm">Add a comment for your recruiter</label><textarea id="cm" name="text" required maxlength="4000" placeholder="Questions, interview feedback, availability…"></textarea>
 <div style="margin-top:10px"><button class="btn quiet" type="submit">Send comment</button></div></form></div></div>
-<div><div class="card"><h2>Your decision</h2>${canDecide ? `<form method="post" action="/portal/candidates/${encodeURIComponent(c.submittal_id)}/decision"><input type="hidden" name="decision" value="interview"><input type="hidden" name="tz" class="tzf" value="America/New_York">
+<div>${interviews.length ? `<div class="card" style="border-left:4px solid var(--green)"><h2>Interview scheduled</h2>${interviews.map((e) => `<div style="margin-bottom:10px"><div style="font-weight:600">${esc(fmtSlot(e.start_at, e.tz))}</div><div class="s">${esc([e.title, e.with_text].filter(Boolean).join(' · '))}</div><a class="s" href="/portal/calendar/${encodeURIComponent(e.id)}.ics">Add to my calendar</a></div>`).join('')}<p class="s" style="margin:0">The Outlook invite is in your inbox. Need a different time? Leave a comment and your recruiter will move it.</p></div>` : ''}<div class="card"><h2>Your decision</h2>${canDecide ? `<form method="post" action="/portal/candidates/${encodeURIComponent(c.submittal_id)}/decision"><input type="hidden" name="decision" value="interview"><input type="hidden" name="tz" class="tzf" value="America/New_York">
 <h3 style="margin:0">Request an interview</h3><p class="s" style="margin-top:4px">Offer up to three times that work. Your recruiter confirms with the candidate and sends the invite.</p>
 ${[1, 2, 3].map((i) => `<label for="slot${i}">Option ${i}${i > 1 ? ' (optional)' : ''}</label><input id="slot${i}" name="slot" type="datetime-local" step="900">`).join('')}
 <div class="s tzl" style="margin-top:4px">Times are in Eastern Time.</div>
