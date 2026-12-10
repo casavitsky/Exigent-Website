@@ -10,7 +10,7 @@
     "run_worker_first": ["/api/*", "/portal", "/portal/*"]
   },
   "d1_databases": [
-    { "binding": "PORTAL_DB", "database_name": "exigenthr-portal", "database_id": "REPLACE_WITH_D1_DATABASE_ID" }
+    { "binding": "PORTAL_DB", "database_name": "exigenthr-portal", "database_id": "2989613d-61f5-4dae-bb68-7363655dab66" }
   ],
   "vars": {
     "FROM_EMAIL": "ExigentHR Applications <applications@send.exigenthr.com>",

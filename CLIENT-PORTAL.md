@@ -18,7 +18,7 @@ Storage is Cloudflare D1. Tables are created automatically on first use.
 ## One-time setup
 
 1. **Create the database**: Cloudflare dashboard > Storage & Databases > D1 > Create > name it `exigenthr-portal`.
-   Copy its **Database ID** into `wrangler.jsonc`, replacing `REPLACE_WITH_D1_DATABASE_ID`.
+   Its ID goes in `wrangler.jsonc` (done: 2989613d-61f5-4dae-bb68-7363655dab66).
 2. **Sync secret**: Workers & Pages > exigent-website > Settings > Variables and Secrets > add a **Secret** named
    `PORTAL_SYNC_SECRET` holding a long random string of at least 32 characters. Treat it like a password: anyone
    with the connector URL can change portal data.
