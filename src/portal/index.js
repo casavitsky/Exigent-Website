@@ -8,7 +8,7 @@
 // Settings: D1 binding PORTAL_DB; secrets RESEND_API_KEY (shared with the careers form) and
 // PORTAL_SYNC_SECRET; variables NOTIFY_EMAIL (shared) and optional PORTAL_FROM_EMAIL.
 
-import { db, now, sha256, randomToken } from './db.js';
+import { db, now, sha256, randomToken, hashPassword, checkPassword } from './db.js';
 import { handleMcp } from './mcp.js';
 import * as V from './views.js';
 
@@ -75,15 +75,40 @@ async function currentUser(req, d) {
   return { email: contact.email, name: contact.contact_name, client: { id: contact.client_id, name: contact.client_name } };
 }
 
+async function startSession(d, email) {
+  const sid = randomToken();
+  await d.batch([
+    d.prepare('INSERT INTO sessions(id_hash,email,expires_at) VALUES(?,?,?)').bind(await sha256(sid), email, Date.now() + SESSION_DAYS * 86400000),
+    d.prepare('DELETE FROM login_tokens WHERE expires_at < ?').bind(Date.now() - 86400000),
+    d.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(Date.now()),
+  ]);
+  return `${COOKIE}=${encodeURIComponent(sid)}; Path=/; Max-Age=${SESSION_DAYS * 86400}; HttpOnly; Secure; SameSite=Lax`;
+}
+
+const activeContact = (d, email) => d.prepare('SELECT c.email, c.name FROM contacts c JOIN clients cl ON cl.id=c.client_id WHERE c.email=? AND c.active=1 AND cl.active=1').bind(email).first();
+
 async function handleLogin(req, env, d, url, ctx) {
   const form = await req.formData().catch(() => null);
   const email = oneLine(form && form.get('email'), 200).toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return html(V.loginPage({ error: 'Please enter a valid email address.' }), 400);
+  const mode = form && form.get('mode') === 'link' ? 'link' : 'password';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return html(V.loginPage({ error: 'Please enter a valid email address.', email }), 400);
   const ip = req.headers.get('CF-Connecting-IP') || 'unknown';
+  if (mode === 'password') {
+    const password = String((form && form.get('password')) || '').slice(0, 200);
+    if (!password) return html(V.loginPage({ error: 'Enter your password, or use "Email me a sign-in link".', email }), 400);
+    if ((await limited(d, 'pwip:' + ip, 20, 900)) || (await limited(d, 'pwem:' + email, 6, 900))) {
+      return html(V.loginPage({ error: 'Too many sign-in attempts. Wait 15 minutes, or use "Email me a sign-in link".', email }), 429);
+    }
+    const contact = await activeContact(d, email);
+    const row = contact ? await d.prepare('SELECT hash, salt, iter FROM passwords WHERE email=?').bind(email).first() : null;
+    const ok = await checkPassword(password, row);
+    if (!ok) return html(V.loginPage({ error: "That email and password don't match. Try again, or use \"Email me a sign-in link\" (first time here or forgot your password).", email }), 401);
+    return redirect('/portal', { 'set-cookie': await startSession(d, email) });
+  }
   if ((await limited(d, 'ip:' + ip, 10, 900)) || (await limited(d, 'em:' + email, 4, 900))) {
     return html(V.loginPage({ error: 'Too many sign-in requests. Please wait 15 minutes and try again.' }), 429);
   }
-  const contact = await d.prepare('SELECT c.email, c.name FROM contacts c JOIN clients cl ON cl.id=c.client_id WHERE c.email=? AND c.active=1 AND cl.active=1').bind(email).first();
+  const contact = await activeContact(d, email);
   if (contact) {
     const token = randomToken();
     await d.prepare('INSERT INTO login_tokens(token_hash,email,expires_at) VALUES(?,?,?)').bind(await sha256(token), email, Date.now() + TOKEN_MINUTES * 60000).run();
@@ -112,14 +137,10 @@ async function handleAuth(req, d, url) {
   const row = t ? await d.prepare('SELECT token_hash, email, expires_at, used FROM login_tokens WHERE token_hash=?').bind(await sha256(t)).first() : null;
   if (!row || row.used || row.expires_at < Date.now()) return html(V.loginPage({ error: 'That sign-in link has expired or was already used. Enter your email for a new one.' }), 400);
   await d.prepare('UPDATE login_tokens SET used=1 WHERE token_hash=?').bind(row.token_hash).run();
-  const sid = randomToken();
-  const exp = Date.now() + SESSION_DAYS * 86400000;
-  await d.batch([
-    d.prepare('INSERT INTO sessions(id_hash,email,expires_at) VALUES(?,?,?)').bind(await sha256(sid), row.email, exp),
-    d.prepare('DELETE FROM login_tokens WHERE expires_at < ?').bind(Date.now() - 86400000),
-    d.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(Date.now()),
-  ]);
-  return redirect('/portal', { 'set-cookie': `${COOKIE}=${encodeURIComponent(sid)}; Path=/; Max-Age=${SESSION_DAYS * 86400}; HttpOnly; Secure; SameSite=Lax` });
+  const cookie = await startSession(d, row.email);
+  // No password yet: offer to set one so next time they don't need the email.
+  const hasPw = await d.prepare('SELECT 1 FROM passwords WHERE email=?').bind(row.email).first();
+  return redirect(hasPw ? '/portal' : '/portal/account?welcome=1', { 'set-cookie': cookie });
 }
 
 async function handleLogout(req, d) {
@@ -161,12 +182,40 @@ export async function handlePortal(req, env, ctx) {
   const user = await currentUser(req, d);
   if (!user) return path === '/portal' ? html(V.loginPage()) : redirect('/portal');
   const cid = user.client.id;
+  const hasPassword = !!(await d.prepare('SELECT 1 FROM passwords WHERE email=?').bind(user.email).first());
+
+  if (path === '/portal/account') {
+    const base = { client: user.client, email: user.email, hasPassword };
+    if (req.method === 'GET') {
+      const q = url.searchParams;
+      return html(V.accountPage({ ...base, welcome: !!q.get('welcome'), flash: q.get('saved') ? 'Password saved. Next time, sign in with your email and password.' : '' }));
+    }
+    if (req.method === 'POST') {
+      const form = await req.formData().catch(() => null);
+      const pw = String((form && form.get('password')) || '');
+      const pw2 = String((form && form.get('confirm')) || '');
+      const welcome = form && form.get('welcome') === '1';
+      let error = '';
+      if (pw.length < 10) error = 'Use at least 10 characters.';
+      else if (pw.length > 200) error = 'That password is too long.';
+      else if (pw !== pw2) error = "The two passwords don't match.";
+      if (error) return html(V.accountPage({ ...base, welcome, error }), 400);
+      const h = await hashPassword(pw);
+      const keep = await sha256(cookieValue(req, COOKIE));
+      await d.batch([
+        d.prepare('INSERT INTO passwords(email,hash,salt,iter,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(email) DO UPDATE SET hash=excluded.hash, salt=excluded.salt, iter=excluded.iter, updated_at=excluded.updated_at').bind(user.email, h.hash, h.salt, h.iter, now()),
+        // Changing the password signs out other devices.
+        d.prepare('DELETE FROM sessions WHERE email=? AND id_hash<>?').bind(user.email, keep),
+      ]);
+      return redirect(welcome ? '/portal' : '/portal/account?saved=1');
+    }
+  }
 
   if (path === '/portal' && req.method === 'GET') {
     const jobs = (await d.prepare("SELECT * FROM jobs WHERE client_id=? ORDER BY CASE status WHEN 'Requested' THEN 0 WHEN 'Open' THEN 1 WHEN 'On hold' THEN 2 ELSE 3 END, opened_on DESC").bind(cid).all()).results || [];
     const cands = (await d.prepare('SELECT * FROM candidates WHERE client_id=? ORDER BY submitted_on DESC').bind(cid).all()).results || [];
     const flash = url.searchParams.get('sent') ? "Thanks. Your request is in, and your recruiter will be in touch shortly." : '';
-    return html(V.dashboard({ client: user.client, email: user.email, jobs, cands, flash }));
+    return html(V.dashboard({ client: user.client, email: user.email, jobs, cands, flash, hasPassword }));
   }
 
   let m = path.match(/^\/portal\/jobs\/([^/]+)$/);
@@ -204,7 +253,7 @@ export async function handlePortal(req, env, ctx) {
         d.prepare('INSERT INTO activity(client_id,kind,submittal_id,job_id,body,by_email,created_at) VALUES(?,?,?,?,?,?,?)').bind(cid, decision, c.submittal_id, c.job_id, JSON.stringify({ note }), user.email, t),
       ]);
       notify(env, ctx, `${user.client.name}: ${decision === 'interview' ? 'interview requested' : 'passed'} on ${c.name}`,
-        `${user.email} (${user.client.name}) ${decision === 'interview' ? 'asked to interview' : 'passed on'} ${c.name}.\n${note ? '\nNote: ' + note + '\n' : ''}\nSync the portal in the Recruiting Desk to update the submittal.`, user.email);
+        `${user.email} (${user.client.name}) ${decision === 'interview' ? 'asked to interview' : 'passed on'} ${c.name}.\n${note ? '\nNote: ' + note + '\n' : ''}\nThe Recruiting Desk picks this up within a minute.`, user.email);
       return redirect(`/portal/candidates/${encodeURIComponent(c.submittal_id)}?done=${decision}`);
     }
     if (action === 'comment' && req.method === 'POST') {
@@ -234,7 +283,7 @@ export async function handlePortal(req, env, ctx) {
         d.prepare('INSERT INTO activity(client_id,kind,job_id,body,by_email,created_at) VALUES(?,?,?,?,?,?)').bind(cid, 'job_request', jobId, JSON.stringify(values), user.email, t),
       ]);
       notify(env, ctx, `${user.client.name}: new role request – ${values.title}`,
-        `${user.email} (${user.client.name}) requested a new role.\n\nTitle: ${values.title}\nLocation: ${values.location}\nSetting: ${values.workplace}\nPay: ${values.salary}\nStart: ${values.start}\nHiring manager: ${values.manager}\n\n${values.description}\n\nSync the portal in the Recruiting Desk to add it as a job order.`, user.email);
+        `${user.email} (${user.client.name}) requested a new role.\n\nTitle: ${values.title}\nLocation: ${values.location}\nSetting: ${values.workplace}\nPay: ${values.salary}\nStart: ${values.start}\nHiring manager: ${values.manager}\n\n${values.description}\n\nThe Recruiting Desk adds it as a job order within a minute.`, user.email);
       return redirect('/portal?sent=1');
     }
   }

@@ -16,6 +16,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS login_tokens (token_hash TEXT PRIMARY KEY, email TEXT NOT NULL, expires_at INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS sessions (id_hash TEXT PRIMARY KEY, email TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS web_resumes (id TEXT PRIMARY KEY, name TEXT, type TEXT, data BLOB NOT NULL, created_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS passwords (email TEXT PRIMARY KEY, hash TEXT NOT NULL, salt TEXT NOT NULL, iter INTEGER NOT NULL, updated_at TEXT)`,
   `CREATE TABLE IF NOT EXISTS login_attempts (key TEXT PRIMARY KEY, count INTEGER NOT NULL, window_start INTEGER NOT NULL)`,
 ];
 
@@ -44,4 +45,23 @@ export function timingSafeEqual(a, b) {
   let r = 0;
   for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return r === 0;
+}
+
+// Passwords: PBKDF2-SHA256 with a random salt (100k rounds is the Workers maximum).
+const PW_ITER = 100000;
+const b64 = (u) => btoa(String.fromCharCode(...new Uint8Array(u)));
+async function pbkdf2(password, saltB64, iter) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+  const salt = Uint8Array.from(atob(saltB64), (c) => c.charCodeAt(0));
+  return b64(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iter }, key, 256));
+}
+export async function hashPassword(password) {
+  const salt = b64(crypto.getRandomValues(new Uint8Array(16)));
+  return { hash: await pbkdf2(password, salt, PW_ITER), salt, iter: PW_ITER };
+}
+export async function checkPassword(password, row) {
+  // Hash even when there is no account so the response time doesn't reveal which emails exist.
+  const r = row || { salt: 'AAAAAAAAAAAAAAAAAAAAAA==', iter: PW_ITER, hash: '' };
+  const h = await pbkdf2(password, r.salt, r.iter);
+  return !!row && timingSafeEqual(h, row.hash);
 }

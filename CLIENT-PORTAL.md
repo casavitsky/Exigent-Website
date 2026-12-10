@@ -60,3 +60,9 @@ After that, the sign-in lasts 30 days on that browser.
 
 Create a `.dev.vars` file holding `PORTAL_SYNC_SECRET=<anything 24+ chars>` and `PORTAL_DEV_LOG_LINKS=yes`, then
 run `npx wrangler dev --local`. Sign-in links are printed to the console instead of emailed, on localhost only.
+
+## Passwords
+
+A client's first sign-in is always the emailed link. Right after it, the portal asks them to set a password (they can skip). From then on they sign in with email and password on /portal and stay signed in on that device for 30 days. "Email me a sign-in link" stays on the sign-in page for first-timers and forgotten passwords. Passwords are stored as salted PBKDF2 hashes in D1 (`passwords` table). Changing a password signs out other devices. Turning a client's access off blocks password sign-in too. Password attempts are limited to 6 per email and 20 per IP every 15 minutes.
+
+The Recruiting Desk checks for client actions every minute while it is open.

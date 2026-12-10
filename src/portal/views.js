@@ -60,22 +60,25 @@ export function page({ title, body, client, email }) {
 <link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@300..700&display=swap" rel="stylesheet">
 <style>${CSS}</style></head><body>
 ${client ? `<header><div class="wrap"><a href="/portal"><img src="/assets/exigenthr-logo.webp" alt="ExigentHR" width="136" height="44"></a>
-<div class="who"><strong>${esc(client.name)}</strong>${esc(email)} · <form method="post" action="/portal/logout"><button class="linkbtn" type="submit">Sign out</button></form></div></div></header>` : ''}
+<div class="who"><strong>${esc(client.name)}</strong>${esc(email)} · <a href="/portal/account">Account</a> · <form method="post" action="/portal/logout"><button class="linkbtn" type="submit">Sign out</button></form></div></div></header>` : ''}
 <main><div class="wrap">${body}</div></main>
 <footer>ExigentHR Recruiting · Questions? Call 727.634.7377 or email <a href="mailto:coles@exigenthr.com">coles@exigenthr.com</a></footer>
 </body></html>`;
 }
 
-export function loginPage({ sent, error } = {}) {
+export function loginPage({ sent, error, email = '' } = {}) {
   return page({
     title: 'Sign in',
     body: `<div class="login"><div class="card"><img src="/assets/exigenthr-logo.webp" alt="ExigentHR" width="172" height="56">
 <h1 style="text-align:center">Client Portal</h1>
 ${sent ? `<div class="note">If that address belongs to a portal account, a sign-in link is on its way. It works for 20 minutes.</div>` : ''}
 ${error ? `<div class="err">${esc(error)}</div>` : ''}
-<p class="s" style="text-align:center">See your open roles, review candidates and send feedback to your ExigentHR recruiter. Enter your work email and we'll send you a sign-in link.</p>
-<form method="post" action="/portal/login"><label for="email">Work email</label><input id="email" name="email" type="email" autocomplete="email" required>
-<div style="margin-top:16px"><button class="btn" type="submit" style="width:100%">Email me a sign-in link</button></div></form></div></div>`,
+<p class="s" style="text-align:center">See your open roles, review candidates and send feedback to your ExigentHR recruiter.</p>
+<form method="post" action="/portal/login"><label for="email">Work email</label><input id="email" name="email" type="email" autocomplete="username" value="${esc(email)}" required>
+<label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password">
+<div style="margin-top:16px"><button class="btn" type="submit" name="mode" value="password" style="width:100%">Sign in</button></div>
+<div style="margin-top:10px"><button class="btn ghost" type="submit" name="mode" value="link" formnovalidate style="width:100%">Email me a sign-in link</button></div>
+<p class="s" style="text-align:center;margin-top:12px">First time here or forgot your password? Use the emailed link, then set a password.</p></form></div></div>`,
   });
 }
 
@@ -88,7 +91,7 @@ export function confirmPage(token) {
   });
 }
 
-export function dashboard({ client, email, jobs, cands, flash }) {
+export function dashboard({ client, email, jobs, cands, flash, hasPassword = true }) {
   const byJob = new Map();
   for (const c of cands) { if (!byJob.has(c.job_id)) byJob.set(c.job_id, []); byJob.get(c.job_id).push(c); }
   const review = cands.filter((c) => clientStatus(c).label === 'Awaiting your review');
@@ -104,7 +107,7 @@ export function dashboard({ client, email, jobs, cands, flash }) {
   };
   return page({
     title: 'Dashboard', client, email,
-    body: `${flash ? `<div class="note">${esc(flash)}</div>` : ''}
+    body: `${flash ? `<div class="note">${esc(flash)}</div>` : ''}${hasPassword ? '' : `<div class="note" style="background:#e6eefc;border-color:#c9d8f5;color:#1d3566"><a href="/portal/account">Set a password</a> so you can sign in without waiting for an email.</div>`}
 <div class="row" style="margin-bottom:18px"><h1 style="margin:0">Your recruiting</h1><span class="spacer"></span><a class="btn" href="/portal/request">Request a new role</a></div>
 <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));margin-bottom:16px">
 <div class="card" style="margin:0"><div class="num">${open.filter((j) => j.status === 'Open').length}</div><div class="s">Open roles</div></div>
@@ -174,5 +177,22 @@ ${error ? `<div class="err">${esc(error)}</div>` : ''}
 <label for="manager">Hiring manager</label><input id="manager" name="manager" maxlength="160" value="${v('manager')}" placeholder="Name and best contact">
 <label for="desc">About the role</label><textarea id="desc" name="description" maxlength="8000" required placeholder="Responsibilities, must-have experience, systems (ERP, Procore…), anything that would rule someone out">${v('description')}</textarea>
 <div style="margin-top:16px"><button class="btn" type="submit">Send request</button></div></form></div>`,
+  });
+}
+
+export function accountPage({ client, email, hasPassword, welcome, flash, error }) {
+  return page({
+    title: 'Account', client, email,
+    body: `<div class="login" style="margin-top:30px"><div class="card">
+<h1>${welcome ? "You're signed in" : 'Your account'}</h1>
+${flash ? `<div class="note">${esc(flash)}</div>` : ''}${error ? `<div class="err">${esc(error)}</div>` : ''}
+<p class="s">${welcome ? "Set a password so next time you can sign in with your email and password, without waiting for an email. You'll stay signed in on this device for 30 days." : hasPassword ? 'You sign in with your email and password. Changing it signs you out on other devices.' : 'Set a password to sign in without waiting for an email.'}</p>
+<form method="post" action="/portal/account"><input type="hidden" name="welcome" value="${welcome ? '1' : ''}">
+<input type="email" name="username" value="${esc(email)}" autocomplete="username" hidden>
+<label for="password">${hasPassword ? 'New password' : 'Password'}</label><input id="password" name="password" type="password" autocomplete="new-password" minlength="10" required>
+<div class="s" style="margin-top:4px">At least 10 characters.</div>
+<label for="confirm">Confirm password</label><input id="confirm" name="confirm" type="password" autocomplete="new-password" minlength="10" required>
+<div style="margin-top:16px"><button class="btn" type="submit" style="width:100%">Save password</button></div></form>
+<p class="s" style="text-align:center;margin-top:12px"><a href="/portal">${welcome ? 'Skip for now' : 'Back to the portal'}</a></p></div></div>`,
   });
 }
