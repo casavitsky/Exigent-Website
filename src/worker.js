@@ -7,6 +7,9 @@
 //
 // Settings (see APPLY-FORM.md):
 //   secrets RESEND_API_KEY, TURNSTILE_SECRET; variables FROM_EMAIL, NOTIFY_EMAIL
+// Also serves the client portal at /portal (src/portal/, see CLIENT-PORTAL.md).
+
+import { handlePortal } from './portal/index.js';
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const OK_EXT = ['pdf', 'doc', 'docx'];
@@ -80,9 +83,10 @@ async function handleApply(req, env) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (url.pathname === '/api/apply') return handleApply(req, env);
+    if (url.pathname === '/portal' || url.pathname.startsWith('/portal/')) return handlePortal(req, env, ctx);
     return env.ASSETS.fetch(req);
   },
 };

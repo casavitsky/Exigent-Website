@@ -1,0 +1,55 @@
+# Client portal (branch `client-portal`)
+
+Adds **exigenthr.com/portal**, a sign-in area where recruiting clients:
+
+- see their open roles and every candidate submitted to them
+- read your write-up and download the resume
+- **Request interview** or **Pass** with one click (with an optional note)
+- leave comments on candidates
+- **Request a new role** with a short form
+
+Clients sign in with an emailed one-time link. There are no passwords. Only email addresses you turn on in the
+Recruiting Desk can sign in, and each client sees only its own roles and candidates. Every client action emails
+`NOTIFY_EMAIL` right away and is pulled into the Recruiting Desk as a note plus a follow-up.
+
+Code: `src/portal/` (`index.js` routes and sign-in, `views.js` pages, `mcp.js` the desk connector, `db.js` storage).
+Storage is Cloudflare D1. Tables are created automatically on first use.
+
+## One-time setup
+
+1. **Create the database**: Cloudflare dashboard > Storage & Databases > D1 > Create > name it `exigenthr-portal`.
+   Copy its **Database ID** into `wrangler.jsonc`, replacing `REPLACE_WITH_D1_DATABASE_ID`.
+2. **Sync secret**: Workers & Pages > exigent-website > Settings > Variables and Secrets > add a **Secret** named
+   `PORTAL_SYNC_SECRET` holding a long random string of at least 32 characters. Treat it like a password: anyone
+   with the connector URL can change portal data.
+3. **Email**: the portal sends from `portal@send.exigenthr.com` with the same `RESEND_API_KEY` as the careers form,
+   so nothing new is needed if `send.exigenthr.com` is already verified in Resend. To use another address, add a
+   variable `PORTAL_FROM_EMAIL`.
+4. **Merge** this branch into `main`. Cloudflare rebuilds the site.
+5. **Connect the desk**: claude.ai > Settings > Connectors > Add custom connector
+   - Name: `ExigentHR Portal` (exactly this; the desk looks for this name)
+   - URL: `https://exigenthr.com/portal/mcp/<PORTAL_SYNC_SECRET>`
+6. In the Recruiting Desk, open a client > **Client portal** > **Set up portal access**, tick who can sign in,
+   then **Sync now**. Allow the connector when claude.ai asks.
+
+## Day to day
+
+- **Sync now** on a client page publishes that client's job orders and every submittal at **Submitted** or later,
+  with the candidate's resume (up to about 1.9 MB). **Shortlisted** never leaves the desk.
+- What the client reads for a candidate is the **Client portal write-up** on the submittal, or the candidate's
+  summary if that's empty. The internal job order description is **not** shared.
+- The desk checks for client activity every 5 minutes while it's open, and the **Check client activity** button
+  checks right away. Interview requests move the submittal to Interviewing, passes move it to Declined, and new role
+  requests become job orders. Each one also adds a follow-up.
+- **Turn off** on the client page signs out all of that client's contacts and hides the client.
+
+## Linking from PrismHR
+
+PrismHR admin: Back Office > System Parameters > Actions > SSO Services. Add an **Outbound / External** service
+pointing at `https://exigenthr.com/portal`. Clients still sign in with their emailed link on the first visit.
+After that, the sign-in lasts 30 days on that browser.
+
+## Local testing
+
+Create a `.dev.vars` file holding `PORTAL_SYNC_SECRET=<anything 24+ chars>` and `PORTAL_DEV_LOG_LINKS=yes`, then
+run `npx wrangler dev --local`. Sign-in links are printed to the console instead of emailed, on localhost only.
