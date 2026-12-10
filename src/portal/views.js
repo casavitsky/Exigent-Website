@@ -22,7 +22,7 @@ export { fmtDate };
 // What the client sees for a candidate's status.
 export function clientStatus(c) {
   const review = ['Submitted', 'Client review'].includes(c.stage);
-  if (c.stage === 'Declined' || (review && c.client_decision === 'pass')) return { label: 'Passed', tone: 'mute' };
+  if (c.stage === 'Declined' || ((review || c.stage === 'Interviewing') && c.client_decision === 'pass')) return { label: 'Passed', tone: 'mute' };
   if (review && c.client_decision === 'interview') return { label: 'Interview requested', tone: 'info' };
   if (review) return { label: 'Awaiting your review', tone: 'warn' };
   if (c.stage === 'Interviewing') return { label: 'Interviewing', tone: 'info' };
@@ -189,6 +189,8 @@ ${job.description ? `<details style="margin-top:12px"><summary style="cursor:poi
 export function candidatePage({ client, email, job, c, comments, flash, error, hasResume, decided, bookingUrl, interviews = [] }) {
   const st = clientStatus(c);
   const canDecide = ['Submitted', 'Client review'].includes(c.stage) && !c.client_decision;
+  const canNext = c.stage === 'Interviewing' && !['next_round', 'pass'].includes(c.client_decision);
+  const nextRound = (c.rounds || 1) + 1;
   return page({
     title: c.name, client, email, active: 'pipeline',
     body: `<div class="crumb"><a href="/portal">All roles</a> / ${job ? `<a href="/portal/jobs/${encodeURIComponent(job.id)}">${esc(job.title)}</a>` : ''}</div>
@@ -204,19 +206,19 @@ ${hasResume ? `<div style="margin-top:18px"><a class="btn ghost" href="/portal/c
 <div class="card"><h2>Comments</h2>${comments.length ? comments.map((m) => `<div class="comment"><div class="s">${esc(m.by_email)} · ${esc(fmtDate(m.created_at))}</div><div class="pre">${esc(m.text)}</div></div>`).join('') : '<div class="empty">No comments yet.</div>'}
 <form method="post" action="/portal/candidates/${encodeURIComponent(c.submittal_id)}/comment"><label for="cm">Add a comment for your recruiter</label><textarea id="cm" name="text" required maxlength="4000" placeholder="Questions, interview feedback, availability…"></textarea>
 <div style="margin-top:10px"><button class="btn quiet" type="submit">Send comment</button></div></form></div></div>
-<div>${interviews.length ? `<div class="card" style="border-left:4px solid var(--green)"><h2>Interview scheduled</h2>${interviews.map((e) => `<div style="margin-bottom:10px"><div style="font-weight:600">${esc(fmtSlot(e.start_at, e.tz))}</div><div class="s">${esc([e.title, e.with_text].filter(Boolean).join(' · '))}</div><a class="s" href="/portal/calendar/${encodeURIComponent(e.id)}.ics">Add to my calendar</a></div>`).join('')}<p class="s" style="margin:0">The Outlook invite is in your inbox. Need a different time? Leave a comment and your recruiter will move it.</p></div>` : ''}<div class="card"><h2>Your decision</h2>${canDecide ? `<form method="post" action="/portal/candidates/${encodeURIComponent(c.submittal_id)}/decision"><input type="hidden" name="decision" value="interview"><input type="hidden" name="tz" class="tzf" value="America/New_York">
-<h3 style="margin:0">Request an interview</h3><p class="s" style="margin-top:4px">Offer up to three times that work. Your recruiter confirms with the candidate and sends the invite.</p>
+<div>${interviews.length ? `<div class="card" style="border-left:4px solid var(--green)"><h2>Interview scheduled</h2>${interviews.map((e) => `<div style="margin-bottom:10px"><div style="font-weight:600">${esc(fmtSlot(e.start_at, e.tz))}</div><div class="s">${esc([e.title, e.with_text].filter(Boolean).join(' · '))}</div><a class="s" href="/portal/calendar/${encodeURIComponent(e.id)}.ics">Add to my calendar</a></div>`).join('')}<p class="s" style="margin:0">The Outlook invite is in your inbox. Need a different time? Leave a comment and your recruiter will move it.</p></div>` : ''}<div class="card"><h2>${canNext ? 'After the interview' : 'Your decision'}</h2>${canDecide || canNext ? `<form method="post" action="/portal/candidates/${encodeURIComponent(c.submittal_id)}/decision"><input type="hidden" name="decision" value="${canNext ? 'next_round' : 'interview'}"><input type="hidden" name="tz" class="tzf" value="America/New_York">
+<h3 style="margin:0">${canNext ? `Move to round ${nextRound}` : 'Request an interview'}</h3><p class="s" style="margin-top:4px">${canNext ? `Want to see ${esc(c.name)} again? Offer up to three times for the next round. Your recruiter confirms with the candidate and sends the invite.` : 'Offer up to three times that work. Your recruiter confirms with the candidate and sends the invite.'}</p>
 ${[1, 2, 3].map((i) => `<label for="slot${i}">Option ${i}${i > 1 ? ' (optional)' : ''}</label><input id="slot${i}" name="slot" type="datetime-local" step="900">`).join('')}
 <div class="s tzl" style="margin-top:4px">Times are in Eastern Time.</div>
 ${bookingUrl ? `<p class="s" style="margin-top:10px">Rather talk it through first? <a href="${esc(bookingUrl)}" target="_blank" rel="noopener">Pick a time on your recruiter's calendar</a>.</p>` : ''}
 <label for="dn">Note (optional)</label><textarea id="dn" name="note" maxlength="2000" style="min-height:70px" placeholder="Who's interviewing, phone or on-site, anything to prep"></textarea>
-<div style="margin-top:12px"><button class="btn" type="submit">Request interview</button></div></form>
+<div style="margin-top:12px"><button class="btn" type="submit">${canNext ? `Request round ${nextRound}` : 'Request interview'}</button></div></form>
 <form method="post" action="/portal/candidates/${encodeURIComponent(c.submittal_id)}/decision" style="border-top:1px solid var(--line);margin-top:22px;padding-top:16px"><input type="hidden" name="decision" value="pass">
-<h3 style="margin:0">Not a fit?</h3><label for="rs">Main reason</label><select id="rs" name="reason" required><option value="">Choose a reason</option>${PASS_REASONS.map((r) => `<option>${esc(r)}</option>`).join('')}</select>
+<h3 style="margin:0">${canNext ? 'Not moving forward?' : 'Not a fit?'}</h3><label for="rs">Main reason</label><select id="rs" name="reason" required><option value="">Choose a reason</option>${PASS_REASONS.map((r) => `<option>${esc(r)}</option>`).join('')}</select>
 <label for="pn">Anything else? (optional)</label><textarea id="pn" name="note" maxlength="2000" style="min-height:60px" placeholder="Helps us tighten the search"></textarea>
 <div style="margin-top:12px"><button class="btn quiet" type="submit">Pass on this candidate</button></div></form>
 <script>(function(){try{var z=Intl.DateTimeFormat().resolvedOptions().timeZone;if(!z)return;document.querySelectorAll('.tzf').forEach(function(e){e.value=z});var n=new Date().toLocaleTimeString('en-US',{timeZoneName:'short'}).split(' ').pop();document.querySelectorAll('.tzl').forEach(function(e){e.textContent='Times are in your time zone ('+n+').'})}catch(e){}})();</script>`
-      : `<p>${st.label === 'Interview requested' ? "You asked to interview this candidate. Your recruiter will reach out to confirm." : st.label === 'Passed' ? 'You passed on this candidate.' : `Status: <strong>${esc(st.label)}</strong>. Your recruiter will keep this updated.`}</p>
+      : `<p>${c.client_decision === 'next_round' && c.stage === 'Interviewing' ? `You asked for interview round ${nextRound}. Your recruiter is setting it up and will send the invite.` : st.label === 'Interview requested' ? "You asked to interview this candidate. Your recruiter will reach out to confirm." : st.label === 'Passed' ? 'You passed on this candidate.' : `Status: <strong>${esc(st.label)}</strong>. Your recruiter will keep this updated.`}</p>
 ${decided && decided.times && decided.times.length ? `<div class="s">Times you offered:</div><ul style="margin:4px 0 0;padding-left:20px">${decided.times.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}${decided && decided.reason ? `<div class="s">Reason: ${esc(decided.reason)}</div>` : ''}`}</div></div></div>`,
   });
 }
@@ -330,7 +332,7 @@ export function pipelinePage({ client, email, jobs, cands, jobId, flash, error }
     const moves = PIPE_MOVES[col] || [];
     const j = jobMap.get(c.job_id);
     const st = clientStatus(c);
-    const note = c.pending_stage ? pill({ label: 'Waiting on recruiter', tone: 'info' }) : st.label === 'Interview requested' ? pill({ label: 'Requested', tone: 'info' }) : '';
+    const note = c.pending_stage ? pill({ label: 'Waiting on recruiter', tone: 'info' }) : st.label === 'Interview requested' ? pill({ label: 'Requested', tone: 'info' }) : c.stage === 'Interviewing' && c.client_decision === 'next_round' ? pill({ label: `Round ${(c.rounds || 1) + 1} requested`, tone: 'info' }) : '';
     return `<div class="kc" data-id="${esc(c.submittal_id)}" data-col="${col}" data-name="${esc(c.name)}"${moves.length && !c.pending_stage ? ' draggable="true"' : ''}>
 <a class="n" href="/portal/candidates/${encodeURIComponent(c.submittal_id)}">${esc(c.name)}</a>${c.client_rating ? ` <span style="margin-left:4px">${stars(c.client_rating)}</span>` : ''}
 <div class="s">${esc(c.title || '')}${!jobId && j ? `<br>${esc(j.title)}` : ''}</div>${note ? `<div style="margin-top:6px">${note}</div>` : ''}

@@ -112,11 +112,11 @@ async function syncClient(d, a) {
     const id = s(c.submittalId, 120);
     if (!id || !c.jobId) continue;
     subIds.push(id);
-    stmts.push(d.prepare(`INSERT INTO candidates(submittal_id,job_id,client_id,name,title,employer,location,summary,highlights,desired_comp,stage,submitted_on,resume_name,resume_type,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-      ON CONFLICT(submittal_id) DO UPDATE SET job_id=excluded.job_id,client_id=excluded.client_id,name=excluded.name,title=excluded.title,employer=excluded.employer,location=excluded.location,summary=excluded.summary,highlights=excluded.highlights,desired_comp=excluded.desired_comp,stage=excluded.stage,submitted_on=excluded.submitted_on,resume_name=excluded.resume_name,resume_type=excluded.resume_type,updated_at=excluded.updated_at,
-      client_decision=CASE WHEN excluded.stage IN ('Submitted','Client review') THEN candidates.client_decision ELSE NULL END,
+    stmts.push(d.prepare(`INSERT INTO candidates(submittal_id,job_id,client_id,name,title,employer,location,summary,highlights,desired_comp,stage,submitted_on,resume_name,resume_type,updated_at,rounds) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+      ON CONFLICT(submittal_id) DO UPDATE SET job_id=excluded.job_id,client_id=excluded.client_id,name=excluded.name,title=excluded.title,employer=excluded.employer,location=excluded.location,summary=excluded.summary,highlights=excluded.highlights,desired_comp=excluded.desired_comp,stage=excluded.stage,submitted_on=excluded.submitted_on,resume_name=excluded.resume_name,resume_type=excluded.resume_type,updated_at=excluded.updated_at,rounds=excluded.rounds,
+      client_decision=CASE WHEN excluded.stage IN ('Submitted','Client review') THEN candidates.client_decision WHEN excluded.stage='Interviewing' AND candidates.stage='Interviewing' AND candidates.client_decision IN ('next_round','pass') AND COALESCE(excluded.rounds,0)<=COALESCE(candidates.rounds,0) THEN candidates.client_decision ELSE NULL END,
       pending_stage=CASE WHEN excluded.stage<>candidates.stage OR excluded.stage=candidates.pending_stage THEN NULL ELSE candidates.pending_stage END`)
-      .bind(id, s(c.jobId, 120), cid, s(c.name, 160), s(c.title, 200), s(c.employer, 200), s(c.location, 160), s(c.summary, 6000), s(c.highlights, 6000), n(c.desiredComp), s(c.stage, 40), s(c.submittedOn, 30), s(c.resumeName, 160), s(c.resumeType, 120), t));
+      .bind(id, s(c.jobId, 120), cid, s(c.name, 160), s(c.title, 200), s(c.employer, 200), s(c.location, 160), s(c.summary, 6000), s(c.highlights, 6000), n(c.desiredComp), s(c.stage, 40), s(c.submittedOn, 30), s(c.resumeName, 160), s(c.resumeType, 120), t, n(c.rounds)));
   }
   const notIn = subIds.length ? ` AND submittal_id NOT IN (${subIds.map(() => '?').join(',')})` : '';
   stmts.push(d.prepare(`DELETE FROM resumes WHERE submittal_id IN (SELECT submittal_id FROM candidates WHERE client_id=?${notIn})`).bind(cid, ...subIds));

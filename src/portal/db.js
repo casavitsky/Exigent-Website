@@ -30,6 +30,7 @@ const SCHEMA = [
 const COLUMNS = [
   'ALTER TABLE candidates ADD COLUMN client_rating INTEGER',
   'ALTER TABLE candidates ADD COLUMN pending_stage TEXT',
+  'ALTER TABLE candidates ADD COLUMN rounds INTEGER',
 ];
 
 let ready = null;

@@ -191,7 +191,7 @@ async function loadCandidate(d, user, id) {
 
 async function candidateView(d, user, c, flash, error) {
   const job = await d.prepare('SELECT * FROM jobs WHERE id=? AND client_id=?').bind(c.job_id, user.client.id).first();
-  const rows = (await d.prepare("SELECT kind, body, by_email, created_at FROM activity WHERE client_id=? AND submittal_id=? AND kind IN ('comment','interview','pass') ORDER BY id").bind(user.client.id, c.submittal_id).all()).results || [];
+  const rows = (await d.prepare("SELECT kind, body, by_email, created_at FROM activity WHERE client_id=? AND submittal_id=? AND kind IN ('comment','interview','pass','next_round') ORDER BY id").bind(user.client.id, c.submittal_id).all()).results || [];
   const comments = rows.map((r) => { const b = JSON.parse(r.body || '{}'); return { by_email: r.by_email, created_at: r.created_at, text: b.text || b.note || '' }; }).filter((m) => m.text);
   const last = [...rows].reverse().find((r) => r.kind === c.client_decision);
   const decided = last ? JSON.parse(last.body || '{}') : null;
@@ -318,9 +318,9 @@ export async function handlePortal(req, env, ctx) {
   if (path === '/portal/calendar' && req.method === 'GET') {
     const t0 = todayET();
     const events = (await d.prepare('SELECT * FROM events WHERE client_id=? AND start_at>=? ORDER BY start_at LIMIT 100').bind(cid, t0 + 'T00:00').all()).results || [];
-    const reqs = (await d.prepare("SELECT submittal_id, name FROM candidates WHERE client_id=? AND client_decision='interview' AND stage IN ('Submitted','Client review')").bind(cid).all()).results || [];
+    const reqs = (await d.prepare("SELECT submittal_id, name, client_decision FROM candidates WHERE client_id=? AND ((client_decision='interview' AND stage IN ('Submitted','Client review')) OR (client_decision='next_round' AND stage='Interviewing'))").bind(cid).all()).results || [];
     for (const r of reqs) {
-      const a = await d.prepare("SELECT body FROM activity WHERE submittal_id=? AND kind='interview' ORDER BY id DESC LIMIT 1").bind(r.submittal_id).first();
+      const a = await d.prepare('SELECT body FROM activity WHERE submittal_id=? AND kind=? ORDER BY id DESC LIMIT 1').bind(r.submittal_id, r.client_decision).first();
       try { r.times = (JSON.parse((a && a.body) || '{}').times) || []; } catch { r.times = []; }
     }
     const st = await d.prepare('SELECT booking_url FROM client_settings WHERE client_id=?').bind(cid).first();
@@ -384,7 +384,7 @@ export async function handlePortal(req, env, ctx) {
     const action = m[3];
     if (!action && req.method === 'GET') {
       const f = url.searchParams.get('done');
-      return candidateView(d, user, c, f === 'interview' ? "Got it. Your recruiter will reach out to set up the interview." : f === 'pass' ? 'Thanks for the feedback. We marked this candidate as passed.' : f === 'comment' ? 'Comment sent to your recruiter.' : f === 'rating' ? 'Rating saved.' : '');
+      return candidateView(d, user, c, f === 'interview' ? "Got it. Your recruiter will reach out to set up the interview." : f === 'next_round' ? 'Got it. Your recruiter will set up the next round and send the invite.' : f === 'pass' ? 'Thanks for the feedback. We marked this candidate as passed.' : f === 'comment' ? 'Comment sent to your recruiter.' : f === 'rating' ? 'Rating saved.' : '');
     }
     if (action === 'resume' && req.method === 'GET') {
       const r = await d.prepare('SELECT data FROM resumes WHERE submittal_id=?').bind(c.submittal_id).first();
@@ -396,12 +396,15 @@ export async function handlePortal(req, env, ctx) {
     if (action === 'decision' && req.method === 'POST') {
       const form = await req.formData().catch(() => null);
       const decision = form && form.get('decision');
-      if (!['interview', 'pass'].includes(decision) || c.client_decision || !['Submitted', 'Client review'].includes(c.stage)) return redirect(`/portal/candidates/${encodeURIComponent(c.submittal_id)}`);
+      const inReview = ['Submitted', 'Client review'].includes(c.stage) && !c.client_decision && ['interview', 'pass'].includes(decision);
+      const inInterviews = c.stage === 'Interviewing' && !['next_round', 'pass'].includes(c.client_decision) && ['next_round', 'pass'].includes(decision);
+      if (!inReview && !inInterviews) return redirect(`/portal/candidates/${encodeURIComponent(c.submittal_id)}`);
       const note = clean(form.get('note'), 2000);
       const t = now();
       const body = { note };
       let extra = '';
-      if (decision === 'interview') {
+      if (decision === 'interview' || decision === 'next_round') {
+        if (decision === 'next_round') body.round = (c.rounds || 1) + 1;
         const tz = /^[A-Za-z_]{1,30}(\/[A-Za-z_+\-0-9]{1,40}){0,2}$/.test(String(form.get('tz') || '')) ? String(form.get('tz')) : 'America/New_York';
         const slots = form.getAll('slot').map((v) => String(v)).filter((v) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v)).slice(0, 3);
         if (slots.length) { body.slots = slots; body.tz = tz; body.times = slots.map((x) => V.fmtSlot(x, tz)); extra = '\nTimes that work: ' + body.times.join('; '); }
@@ -414,15 +417,16 @@ export async function handlePortal(req, env, ctx) {
         d.prepare('UPDATE candidates SET client_decision=?, client_decision_at=? WHERE submittal_id=?').bind(decision, t, c.submittal_id),
         d.prepare('INSERT INTO activity(client_id,kind,submittal_id,job_id,body,by_email,created_at) VALUES(?,?,?,?,?,?,?)').bind(cid, decision, c.submittal_id, c.job_id, JSON.stringify(body), user.email, t),
       ]);
-      if (decision === 'interview') {
+      if (decision === 'interview' || decision === 'next_round') {
         const job = await d.prepare('SELECT title FROM jobs WHERE id=?').bind(c.job_id).first();
         const role = (job && job.title) || 'the role';
+        const rd = body.round ? `round ${body.round} ` : '';
         const m = scheduleEmail({
-          lines: [`${user.email} (${user.client.name}) asked to interview ${c.name} for ${role}.`, body.times ? `Times that work: ${body.times.join('; ')}` : 'No times offered yet.', ...(note ? [`Note: ${note}`] : [])],
+          lines: [`${user.email} (${user.client.name}) ${body.round ? `wants to move ${c.name} to interview round ${body.round}` : `asked to interview ${c.name}`} for ${role}.`, body.times ? `Times that work: ${body.times.join('; ')}` : 'No times offered yet.', ...(note ? [`Note: ${note}`] : [])],
           slots: body.slots || [], tz: body.tz || 'America/New_York', times: body.times || [], minutes: 60, portalUrl: url.origin + '/portal',
-          invite: { subject: `Interview: ${c.name} for ${role} (${user.client.name})`, to: user.email, body: `Interview requested through the ExigentHR Client Portal.${note ? '\n\nClient note: ' + note : ''}\n\nAdd ${c.name} before sending.` },
+          invite: { subject: `Interview${body.round ? ' (round ' + body.round + ')' : ''}: ${c.name} for ${role} (${user.client.name})`, to: user.email, body: `Interview requested through the ExigentHR Client Portal.${note ? '\n\nClient note: ' + note : ''}\n\nAdd ${c.name} before sending.` },
         });
-        notify(env, ctx, `${user.client.name}: interview requested on ${c.name}`, m.text, user.email, m.html);
+        notify(env, ctx, `${user.client.name}: ${rd}interview requested on ${c.name}`, m.text, user.email, m.html);
       } else {
         notify(env, ctx, `${user.client.name}: passed on ${c.name}`, `${user.email} (${user.client.name}) passed on ${c.name}.${extra}\n${note ? '\nNote: ' + note + '\n' : ''}\nThe Recruiting Desk picks this up within a minute.`, user.email);
       }
