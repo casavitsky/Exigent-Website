@@ -78,6 +78,7 @@ header .wrap{max-width:1320px}
 .tray{position:sticky;bottom:0;background:#fff;border:2px solid var(--green);border-radius:12px;padding:14px 16px;margin-top:14px;box-shadow:0 -6px 20px rgba(0,0,0,.06)}
 .tray li{margin:6px 0}.tray select{width:auto;padding:5px 8px;font-size:13px;margin-left:6px}
 .cal-day{border-top:1px solid var(--line);padding:12px 0}.cal-day:first-child{border-top:0}.ev{display:flex;gap:14px;align-items:flex-start;padding:8px 0}.ev .tm{width:92px;flex:none;font-weight:600;font-size:14px}.ev .k{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg a{padding:7px 14px;font-size:14px;color:var(--muted);text-decoration:none;background:#fff}.seg a+a{border-left:1px solid var(--line)}.seg a.on{background:var(--ink);color:#fff}.calbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}.calbar .ttl{font-weight:700;font-size:17px;margin:0 6px}.calnav{display:inline-flex;gap:4px}.calnav a{border:1px solid var(--line);border-radius:8px;padding:5px 11px;text-decoration:none;color:var(--ink);background:#fff;font-size:14px}.mgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--line);border-radius:10px;overflow:hidden}.mgrid .dh{background:#f4f7f5;font-size:12px;font-weight:700;color:var(--muted);padding:6px;text-align:center;border-bottom:1px solid var(--line)}.mcell{min-height:96px;padding:4px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-width:0}.mcell:nth-child(7n){border-right:0}.mcell.out{background:#fafbfa;color:#a3aea8}.mcell .dn{font-size:12px;font-weight:600;margin:2px 4px 4px}.mcell.today .dn{display:inline-block;background:var(--green);color:#fff;border-radius:10px;padding:1px 7px}.chip{display:block;font-size:12px;line-height:1.3;padding:3px 6px;border-radius:5px;margin-bottom:3px;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chip.iv{background:#e6ecf5;color:var(--navy)}.chip.mt{background:#e3f4ea;color:var(--green-d)}.wgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}.wcol{border:1px solid var(--line);border-radius:10px;padding:8px;min-height:160px;min-width:0;background:#fff}.wcol.today{border-color:var(--green);box-shadow:0 0 0 1px var(--green)}.wcol .wh{font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px}.wcol .chip{white-space:normal}.legend{display:flex;gap:14px;font-size:13px;color:var(--muted);margin-top:10px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}@media(max-width:760px){.wgrid{grid-template-columns:1fr}.wcol{min-height:0}.mcell{min-height:64px;padding:2px}.chip{font-size:0;padding:0;height:6px;margin:2px}.mgrid .dh{font-size:11px;padding:4px 0}}
 .doc{display:flex;gap:12px;align-items:center;padding:12px 4px;border-top:1px solid var(--line)}.doc:first-of-type{border-top:0}.doc .ic{width:38px;height:38px;border-radius:8px;background:#e2f5ea;color:var(--green-d);display:grid;place-items:center;font-size:11px;font-weight:700;flex:none}`;
 
 export function page({ title, body, client, email, active }) {
@@ -390,7 +391,22 @@ ${DOC_ORDER.map(([cat, title]) => { const ds = docs.filter((d) => d.category ===
 }
 
 // ---- My Calendar
-export function calendarPage({ client, email, events, requests, bookingUrl, flash, error, today }) {
+function ymd(d) { return d.toISOString().slice(0, 10); }
+function addD(s, n) { const d = new Date(s + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return ymd(d); }
+// Visible range for a calendar view: week runs Sunday to Saturday; month shows the full weeks around it.
+export function calRange(view, anchor) {
+  const a = new Date(anchor + 'T12:00:00Z');
+  if (view === 'week') { const s = addD(anchor, -a.getUTCDay()); return { start: s, end: addD(s, 7) }; }
+  const first = anchor.slice(0, 8) + '01';
+  const f = new Date(first + 'T12:00:00Z');
+  const s = addD(first, -f.getUTCDay());
+  const next = new Date(Date.UTC(f.getUTCFullYear(), f.getUTCMonth() + 1, 1, 12));
+  const last = addD(ymd(next), -1);
+  const e = addD(last, 7 - new Date(last + 'T12:00:00Z').getUTCDay());
+  return { start: s, end: e, first, last };
+}
+export function calendarPage({ client, email, events, requests, bookingUrl, flash, error, today, view = 'list', anchor }) {
+  anchor = anchor || today;
   const days = new Map();
   for (const e of events) { const d = e.start_at.slice(0, 10); if (!days.has(d)) days.set(d, []); days.get(d).push(e); }
   const dayLabel = (d) => { const dt = new Date(d + 'T12:00:00Z'); const t = new Date(today + 'T12:00:00Z'); const diff = Math.round((dt - t) / 86400000); const base = dt.toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }); return diff === 0 ? 'Today · ' + base : diff === 1 ? 'Tomorrow · ' + base : base; };
@@ -403,8 +419,9 @@ export function calendarPage({ client, email, events, requests, bookingUrl, flas
   return page({
     title: 'My Calendar', client, email, active: 'calendar',
     body: `${flash ? `<div class="note">${esc(flash)}</div>` : ''}${error ? `<div class="err">${esc(error)}</div>` : ''}<h1>My Calendar</h1>
+${calViewSwitch(view, anchor, today)}${view === 'list' ? '' : `<div class="card" style="padding:14px">${calGrid(view, anchor, today, events, time, tzA)}</div>`}
 <div class="grid two"><div>
-<div class="card"><h2>Coming up</h2>${days.size ? [...days.entries()].map(([d, es]) => `<div class="cal-day"><div class="s" style="font-weight:700;color:var(--ink)">${esc(dayLabel(d))}</div>${es.map(ev).join('')}</div>`).join('') : '<div class="empty">Nothing scheduled yet. Interviews your recruiter sets up and meetings with ExigentHR show up here.</div>'}</div>
+${view === 'list' ? `<div class="card"><h2>Coming up</h2>${days.size ? [...days.entries()].map(([d, es]) => `<div class="cal-day"><div class="s" style="font-weight:700;color:var(--ink)">${esc(dayLabel(d))}</div>${es.map(ev).join('')}</div>`).join('') : '<div class="empty">Nothing scheduled yet. Interviews your recruiter sets up and meetings with ExigentHR show up here.</div>'}</div>` : ''}
 ${requests.length ? `<div class="card"><h2>Interviews being scheduled</h2><p class="s" style="margin-top:0">You asked to interview these candidates. Your recruiter is confirming times.</p><ul class="list">${requests.map((r) => `<li><a class="item" href="/portal/candidates/${encodeURIComponent(r.submittal_id)}"><span class="grow"><span class="t">${esc(r.name)}</span><br><span class="s">${r.times && r.times.length ? 'You offered: ' + esc(r.times.join('; ')) : 'No times offered yet'}</span></span></a></li>`).join('')}</ul></div>` : ''}
 </div><div>
 <div class="card"><h2>Meet with ExigentHR</h2><p class="s" style="margin-top:0">Kickoff a new search, talk through candidates or review an offer.</p>
@@ -418,4 +435,42 @@ ${[1, 2].map((i) => `<label for="ms${i}">Time option ${i}${i > 1 ? ' (optional)'
 </div></div>
 <script>(function(){try{var z=Intl.DateTimeFormat().resolvedOptions().timeZone;if(!z)return;document.querySelectorAll('.tzf').forEach(function(e){e.value=z});var n=new Date().toLocaleTimeString('en-US',{timeZoneName:'short'}).split(' ').pop();document.querySelectorAll('.tzl').forEach(function(e){e.textContent='Times are in your time zone ('+n+').'})}catch(e){}})();</script>`,
   });
+}
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function calViewSwitch(view, anchor, today) {
+  const href = (v, a) => `/portal/calendar?view=${v}${a && a !== today ? '&d=' + a : ''}`;
+  const seg = `<div class="seg" role="group" aria-label="Calendar view">${[['list', 'List'], ['week', 'Week'], ['month', 'Month']].map(([k, l]) => `<a href="${href(k, k === 'list' ? '' : anchor)}" class="${view === k ? 'on' : ''}"${view === k ? ' aria-current="true"' : ''}>${l}</a>`).join('')}</div>`;
+  if (view === 'list') return `<div class="calbar">${seg}</div>`;
+  const r = calRange(view, anchor);
+  let prev, next, title;
+  if (view === 'week') {
+    prev = addD(r.start, -7); next = addD(r.start, 7);
+    const s = new Date(r.start + 'T12:00:00Z'), e = new Date(addD(r.end, -1) + 'T12:00:00Z');
+    title = `${MONTHS[s.getUTCMonth()].slice(0, 3)} ${s.getUTCDate()} – ${s.getUTCMonth() === e.getUTCMonth() ? '' : MONTHS[e.getUTCMonth()].slice(0, 3) + ' '}${e.getUTCDate()}, ${e.getUTCFullYear()}`;
+  } else {
+    const f = new Date(r.first + 'T12:00:00Z');
+    prev = ymd(new Date(Date.UTC(f.getUTCFullYear(), f.getUTCMonth() - 1, 1, 12)));
+    next = ymd(new Date(Date.UTC(f.getUTCFullYear(), f.getUTCMonth() + 1, 1, 12)));
+    title = `${MONTHS[f.getUTCMonth()]} ${f.getUTCFullYear()}`;
+  }
+  return `<div class="calbar">${seg}<span class="calnav"><a href="${href(view, prev)}" aria-label="Previous ${view}">‹</a><a href="${href(view, today)}">Today</a><a href="${href(view, next)}" aria-label="Next ${view}">›</a></span><span class="ttl">${esc(title)}</span></div>`;
+}
+function calGrid(view, anchor, today, events, time, tzA) {
+  const r = calRange(view, anchor);
+  const byDay = new Map();
+  for (const e of events) { const d = e.start_at.slice(0, 10); if (!byDay.has(d)) byDay.set(d, []); byDay.get(d).push(e); }
+  const chip = (e) => { const href = e.submittal_id ? `/portal/candidates/${encodeURIComponent(e.submittal_id)}` : `/portal/calendar/${encodeURIComponent(e.id)}.ics`;
+    const tip = `${time(e.start_at)} ${tzA(e.tz)} · ${e.kind === 'interview' ? 'Interview' : 'Meeting with ExigentHR'} · ${e.title || ''}${e.with_text ? ' · ' + e.with_text : ''}`;
+    return `<a class="chip ${e.kind === 'interview' ? 'iv' : 'mt'}" href="${href}" title="${esc(tip)}"><strong>${esc(time(e.start_at).replace(':00', '').replace(' ', '').toLowerCase())}</strong> ${esc(e.title || '')}</a>`; };
+  const days = []; for (let d = r.start; d < r.end; d = addD(d, 1)) days.push(d);
+  const legend = '<div class="legend"><span><i style="background:#e6ecf5;border:1px solid var(--navy)"></i>Interview</span><span><i style="background:#e3f4ea;border:1px solid var(--green-d)"></i>Meeting with ExigentHR</span></div>';
+  const empty = events.length ? '' : `<div class="s" style="margin-top:8px">Nothing scheduled this ${view}.</div>`;
+  if (view === 'week') {
+    return `<div class="wgrid">${days.map((d) => { const dt = new Date(d + 'T12:00:00Z'); const es = byDay.get(d) || [];
+      return `<div class="wcol${d === today ? ' today' : ''}"><div class="wh">${dt.toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short' })} ${dt.getUTCMonth() + 1}/${dt.getUTCDate()}</div>${es.map((e) => `${chip(e)}<div class="s" style="margin:-1px 0 6px 6px;font-size:12px">${esc([tzA(e.tz), e.with_text].filter(Boolean).join(' · '))}</div>`).join('') || '<div class="s" style="font-size:12px">—</div>'}</div>`; }).join('')}</div>${legend}${empty}`;
+  }
+  const mon = anchor.slice(0, 7);
+  return `<div class="mgrid">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((x) => `<div class="dh">${x}</div>`).join('')}${days.map((d) => { const es = byDay.get(d) || [];
+    return `<div class="mcell${d.slice(0, 7) !== mon ? ' out' : ''}${d === today ? ' today' : ''}"><div class="dn">${+d.slice(8)}</div>${es.slice(0, 3).map(chip).join('')}${es.length > 3 ? `<a class="s" style="font-size:11px;margin-left:4px" href="/portal/calendar?view=week&d=${d}">+${es.length - 3} more</a>` : ''}</div>`; }).join('')}</div>${legend}${empty}`;
 }

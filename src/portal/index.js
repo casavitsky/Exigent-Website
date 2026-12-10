@@ -317,7 +317,13 @@ export async function handlePortal(req, env, ctx) {
 
   if (path === '/portal/calendar' && req.method === 'GET') {
     const t0 = todayET();
-    const events = (await d.prepare('SELECT * FROM events WHERE client_id=? AND start_at>=? ORDER BY start_at LIMIT 100').bind(cid, t0 + 'T00:00').all()).results || [];
+    const q0 = url.searchParams;
+    const ck = /(?:^|;\s*)exhr_calview=(list|week|month)/.exec(req.headers.get('cookie') || '');
+    const view = ['list', 'week', 'month'].includes(q0.get('view')) ? q0.get('view') : ck ? ck[1] : 'list';
+    const anchor = /^\d{4}-\d{2}-\d{2}$/.test(q0.get('d') || '') && !isNaN(Date.parse(q0.get('d'))) ? q0.get('d') : t0;
+    let events;
+    if (view === 'list') events = (await d.prepare('SELECT * FROM events WHERE client_id=? AND start_at>=? ORDER BY start_at LIMIT 100').bind(cid, t0 + 'T00:00').all()).results || [];
+    else { const r = V.calRange(view, anchor); events = (await d.prepare('SELECT * FROM events WHERE client_id=? AND start_at>=? AND start_at<? ORDER BY start_at LIMIT 300').bind(cid, r.start + 'T00:00', r.end + 'T00:00').all()).results || []; }
     const reqs = (await d.prepare("SELECT submittal_id, name, client_decision FROM candidates WHERE client_id=? AND ((client_decision='interview' AND stage IN ('Submitted','Client review')) OR (client_decision='next_round' AND stage='Interviewing'))").bind(cid).all()).results || [];
     for (const r of reqs) {
       const a = await d.prepare('SELECT body FROM activity WHERE submittal_id=? AND kind=? ORDER BY id DESC LIMIT 1').bind(r.submittal_id, r.client_decision).first();
@@ -325,7 +331,9 @@ export async function handlePortal(req, env, ctx) {
     }
     const st = await d.prepare('SELECT booking_url FROM client_settings WHERE client_id=?').bind(cid).first();
     const q = url.searchParams;
-    return html(V.calendarPage({ client: user.client, email: user.email, events, requests: reqs, bookingUrl: st && st.booking_url, today: t0, flash: q.get('sent') ? 'Request sent. Your recruiter will confirm a time.' : '' }));
+    const res = html(V.calendarPage({ client: user.client, email: user.email, events, requests: reqs, bookingUrl: st && st.booking_url, today: t0, view, anchor, flash: q.get('sent') ? 'Request sent. Your recruiter will confirm a time.' : '' }));
+    if (q0.get('view')) res.headers.append('set-cookie', `exhr_calview=${view}; Path=/portal; Max-Age=31536000; Secure; HttpOnly; SameSite=Lax`);
+    return res;
   }
   if (path === '/portal/calendar/request' && req.method === 'POST') {
     const form = await req.formData().catch(() => null);
