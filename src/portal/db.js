@@ -15,6 +15,7 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS activity_unsynced ON activity(synced, id)`,
   `CREATE TABLE IF NOT EXISTS login_tokens (token_hash TEXT PRIMARY KEY, email TEXT NOT NULL, expires_at INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS sessions (id_hash TEXT PRIMARY KEY, email TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS web_resumes (id TEXT PRIMARY KEY, name TEXT, type TEXT, data BLOB NOT NULL, created_at TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS login_attempts (key TEXT PRIMARY KEY, count INTEGER NOT NULL, window_start INTEGER NOT NULL)`,
 ];
 

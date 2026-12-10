@@ -10,6 +10,7 @@
 // Also serves the client portal at /portal (src/portal/, see CLIENT-PORTAL.md).
 
 import { handlePortal } from './portal/index.js';
+import { db as portalDb, randomToken } from './portal/db.js';
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const OK_EXT = ['pdf', 'doc', 'docx'];
@@ -59,17 +60,31 @@ async function handleApply(req, env) {
 
   let attachments;
   let resumeName = '';
+  let resumeId = '';
   const file = form.get('resume');
   if (file && typeof file === 'object' && file.size > 0) {
     const ext = (file.name.split('.').pop() || '').toLowerCase();
     if (!OK_EXT.includes(ext)) return json({ error: 'Please attach a PDF or Word resume.' }, 400);
     if (file.size > MAX_BYTES) return json({ error: 'That file is over 5 MB. Please attach a smaller one.' }, 400);
     resumeName = file.name.replace(/[^A-Za-z0-9._ -]/g, '_').slice(0, 100);
-    attachments = [{ filename: resumeName, content: toBase64(await file.arrayBuffer()) }];
+    const buf = await file.arrayBuffer();
+    attachments = [{ filename: resumeName, content: toBase64(buf) }];
+    // Keep a copy the Recruiting Desk can pull through the ExigentHR Portal connector (D1 rows top out at 2 MB).
+    if (env.PORTAL_DB && buf.byteLength <= 1_900_000) {
+      try {
+        const d = await portalDb(env);
+        resumeId = 'wr-' + randomToken(18);
+        const type = ext === 'pdf' ? 'application/pdf' : ext === 'docx' ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'application/msword';
+        await d.batch([
+          d.prepare('INSERT INTO web_resumes(id,name,type,data,created_at) VALUES(?,?,?,?,?)').bind(resumeId, resumeName, type, new Uint8Array(buf), new Date().toISOString()),
+          d.prepare("DELETE FROM web_resumes WHERE created_at < ?").bind(new Date(Date.now() - 90 * 864e5).toISOString()),
+        ]);
+      } catch (e) { console.error('resume copy failed', e); resumeId = ''; }
+    }
   }
 
   // Same line format the Recruiting Desk already parses. Message stays last.
-  const text = [`Name: ${name}`, `Email: ${email}`, phone && `Phone: ${phone}`, interest && `Interest: ${interest}`, resumeName && `Resume: attached (${resumeName})`, `Message: ${message}`].filter(Boolean).join('\n');
+  const text = [`Name: ${name}`, `Email: ${email}`, phone && `Phone: ${phone}`, interest && `Interest: ${interest}`, resumeName && `Resume: attached (${resumeName})`, resumeId && `Resume ID: ${resumeId}`, `Message: ${message}`].filter(Boolean).join('\n');
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
