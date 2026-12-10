@@ -34,13 +34,20 @@ Storage is Cloudflare D1. Tables are created automatically on first use.
 
 ## Day to day
 
+- **Sync needs two clicks**: the first click shows what will be sent and arms the button for 10 seconds. Click
+  **Confirm sync** to send. Turning a client off also needs a second click. Nothing is sent to clients automatically.
+- Candidates missing a write-up or resume are listed on the client's portal panel before you sync.
+- **Website resumes**: `/api/apply` also keeps a copy of the resume (up to about 1.9 MB) for 90 days and adds a
+  `Resume ID` line to the notification email. When you convert that applicant in the desk, the resume is attached
+  to the candidate automatically through the connector's `get_web_resume` tool.
+
 - **Sync now** on a client page publishes that client's job orders and every submittal at **Submitted** or later,
   with the candidate's resume (up to about 1.9 MB). **Shortlisted** never leaves the desk.
 - What the client reads for a candidate is the **Client portal write-up** on the submittal, or the candidate's
   summary if that's empty. The internal job order description is **not** shared.
 - The desk checks for client activity every 5 minutes while it's open, and the **Check client activity** button
   checks right away. Interview requests move the submittal to Interviewing, passes move it to Declined, and new role
-  requests become job orders. Each one also adds a follow-up.
+  requests become job orders. Each one also adds a follow-up and marks the client as needing a sync.
 - **Turn off** on the client page signs out all of that client's contacts and hides the client.
 
 ## Linking from PrismHR

@@ -43,6 +43,11 @@ const TOOLS = [
     inputSchema: { type: 'object', required: ['clientId', 'active'], properties: { clientId: { type: 'string' }, active: { type: 'boolean' } } },
   },
   {
+    name: 'get_web_resume',
+    description: 'Fetch the resume file from a website application by its Resume ID (from the "Resume submission from exigenthr.com" email). Returns name, type and base64 data.',
+    inputSchema: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } },
+  },
+  {
     name: 'list_portal_clients',
     description: 'List clients on the portal with their contacts and counts.',
     inputSchema: { type: 'object', properties: {} },
@@ -157,7 +162,17 @@ async function listClients(d) {
   return { clients: out };
 }
 
-const HANDLERS = { sync_client: syncClient, upload_resume: uploadResume, get_client_activity: getActivity, mark_activity_synced: markSynced, set_client_access: setAccess, list_portal_clients: (d) => listClients(d) };
+async function getWebResume(d, a) {
+  const id = s(a.id, 80);
+  const r = id ? await d.prepare('SELECT name, type, data FROM web_resumes WHERE id=?').bind(id).first() : null;
+  if (!r) throw new Error('No stored resume with that ID (files are kept 90 days).');
+  const u = new Uint8Array(r.data);
+  let bin = '';
+  for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode(...u.subarray(i, i + 0x8000));
+  return { id, name: r.name, type: r.type, bytes: u.length, dataBase64: btoa(bin) };
+}
+
+const HANDLERS = { get_web_resume: getWebResume, sync_client: syncClient, upload_resume: uploadResume, get_client_activity: getActivity, mark_activity_synced: markSynced, set_client_access: setAccess, list_portal_clients: (d) => listClients(d) };
 
 const rpc = (id, result) => ({ jsonrpc: '2.0', id, result });
 const rpcErr = (id, code, message) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message } });
