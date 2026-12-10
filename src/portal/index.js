@@ -61,8 +61,32 @@ async function currentUser(req, d) {
   if (!s || s.expires_at < Date.now()) return null;
   const contact = await d.prepare('SELECT c.email, c.name AS contact_name, c.client_id, cl.name AS client_name FROM contacts c JOIN clients cl ON cl.id=c.client_id WHERE c.email=? AND c.active=1 AND cl.active=1').bind(s.email).first();
   if (!contact) return null;
-  return { email: contact.email, name: contact.contact_name, client: { id: contact.client_id, name: contact.client_name } };
+  const t0 = todayET();
+  const [rv, up] = await Promise.all([
+    d.prepare("SELECT COUNT(*) AS n FROM candidates WHERE client_id=? AND stage IN ('Submitted','Client review') AND client_decision IS NULL").bind(contact.client_id).first(),
+    d.prepare('SELECT COUNT(*) AS n FROM events WHERE client_id=? AND start_at>=? AND start_at<?').bind(contact.client_id, t0 + 'T00:00', addDays(t0, 7) + 'T00:00').first(),
+  ]);
+  return { email: contact.email, name: contact.contact_name, client: { id: contact.client_id, name: contact.client_name, nav: { review: (rv && rv.n) || 0, upcoming: (up && up.n) || 0 } } };
 }
+
+const todayET = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+const addDays = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+
+// Wall-clock time in a time zone -> UTC milliseconds.
+function wallToUtc(v, tz) {
+  const guess = Date.parse(v + ':00Z');
+  const off = (ms) => {
+    try {
+      const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+      return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - ms;
+    } catch { return 0; }
+  };
+  let utc = guess - off(guess);
+  utc = guess - off(utc);
+  return utc;
+}
+const icsDate = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+const icsText = (v) => String(v || '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1');
 
 async function startSession(d, email) {
   const sid = randomToken();
@@ -203,6 +227,104 @@ export async function handlePortal(req, env, ctx) {
     }
   }
 
+  if (path === '/portal/jobs' && req.method === 'GET') {
+    const jobs = (await d.prepare("SELECT * FROM jobs WHERE client_id=? ORDER BY CASE status WHEN 'Requested' THEN 0 WHEN 'Open' THEN 1 WHEN 'On hold' THEN 2 ELSE 3 END, opened_on DESC").bind(cid).all()).results || [];
+    const cands = (await d.prepare('SELECT * FROM candidates WHERE client_id=?').bind(cid).all()).results || [];
+    return html(V.jobsListPage({ client: user.client, email: user.email, jobs, cands }));
+  }
+
+  if (path === '/portal/pipeline') {
+    const jobs = (await d.prepare("SELECT * FROM jobs WHERE client_id=? AND status IN ('Open','On hold','Requested') ORDER BY opened_on DESC").bind(cid).all()).results || [];
+    const view = async (jobId, flash, error, status = 200) => {
+      const cands = (await d.prepare("SELECT c.* FROM candidates c JOIN jobs j ON j.id=c.job_id WHERE c.client_id=? AND j.status IN ('Open','On hold','Requested') ORDER BY c.submitted_on DESC").bind(cid).all()).results || [];
+      return html(V.pipelinePage({ client: user.client, email: user.email, jobs, cands, jobId: jobs.some((j) => j.id === jobId) ? jobId : '', flash, error }), status);
+    };
+    if (req.method === 'GET') {
+      const n = Number(url.searchParams.get('saved')) || 0;
+      return view(url.searchParams.get('job') || '', n ? `Sent ${n} change${n === 1 ? '' : 's'} to your recruiter.` : '');
+    }
+    if (req.method === 'POST') {
+      const form = await req.formData().catch(() => null);
+      const jobId = oneLine(form && form.get('job'), 120);
+      const moves = (form ? form.getAll('move') : []).map((v) => String(v).split('|')).filter((x) => x.length === 2).slice(0, 50);
+      const stmts = [], lines = [];
+      const t = now();
+      for (const [sid, to] of moves) {
+        const c = await loadCandidate(d, user, sid);
+        if (!c || c.pending_stage) continue;
+        const from = V.pipeCol(c);
+        if (!(V.PIPE_MOVES[from] || []).includes(to)) continue;
+        const reason = to === 'passed' ? String((form.get('reason_' + sid)) || '') : '';
+        if (to === 'passed' && !V.PASS_REASONS.includes(reason)) return view(jobId, '', `Pick a reason for passing on ${c.name}.`, 400);
+        const review = ['Submitted', 'Client review'].includes(c.stage);
+        const act = (kind, body) => stmts.push(d.prepare('INSERT INTO activity(client_id,kind,submittal_id,job_id,body,by_email,created_at) VALUES(?,?,?,?,?,?,?)').bind(cid, kind, c.submittal_id, c.job_id, JSON.stringify({ ...body, via: 'pipeline' }), user.email, t));
+        if (review && to === 'interviewing') {
+          stmts.push(d.prepare('UPDATE candidates SET client_decision=?, client_decision_at=? WHERE submittal_id=?').bind('interview', t, c.submittal_id));
+          act('interview', { note: '' }); lines.push(`${c.name}: interview requested`);
+        } else if (review && to === 'passed') {
+          stmts.push(d.prepare('UPDATE candidates SET client_decision=?, client_decision_at=? WHERE submittal_id=?').bind('pass', t, c.submittal_id));
+          act('pass', { reason, note: '' }); lines.push(`${c.name}: passed (${reason})`);
+        } else {
+          const stage = { passed: 'Declined', offer: 'Offer', hired: 'Placed' }[to];
+          if (!stage) continue;
+          stmts.push(d.prepare('UPDATE candidates SET pending_stage=? WHERE submittal_id=?').bind(stage, c.submittal_id));
+          act('stage', { to: stage, reason }); lines.push(`${c.name}: move to ${stage === 'Placed' ? 'Hired' : stage}${reason ? ' (' + reason + ')' : ''}`);
+        }
+      }
+      if (stmts.length) {
+        await d.batch(stmts);
+        notify(env, ctx, `${user.client.name}: ${lines.length} pipeline change${lines.length === 1 ? '' : 's'}`, `${user.email} (${user.client.name}) confirmed these changes on the pipeline board:\n\n${lines.map((l) => '- ' + l).join('\n')}\n\nThe Recruiting Desk picks these up within a minute. Offer and hire moves wait for you to update the stage in the desk.`, user.email);
+      }
+      return redirect(`/portal/pipeline?saved=${lines.length}${jobId ? '&job=' + encodeURIComponent(jobId) : ''}`);
+    }
+  }
+
+  if (path === '/portal/documents' && req.method === 'GET') {
+    const docs = (await d.prepare('SELECT id, category, label, name, type, size, created_at FROM documents WHERE client_id=? ORDER BY created_at DESC').bind(cid).all()).results || [];
+    return html(V.documentsPage({ client: user.client, email: user.email, docs }));
+  }
+  let dm = path.match(/^\/portal\/documents\/([^/]+)$/);
+  if (dm && req.method === 'GET') {
+    const r = await d.prepare('SELECT name, type, data FROM documents WHERE id=? AND client_id=?').bind(decodeURIComponent(dm[1]), cid).first();
+    if (!r) return redirect('/portal/documents');
+    const name = (r.name || 'document').replace(/[^A-Za-z0-9._ -]/g, '_');
+    return new Response(new Uint8Array(r.data), { headers: { 'content-type': r.type || 'application/octet-stream', 'content-disposition': `attachment; filename="${name}"`, 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } });
+  }
+
+  if (path === '/portal/calendar' && req.method === 'GET') {
+    const t0 = todayET();
+    const events = (await d.prepare('SELECT * FROM events WHERE client_id=? AND start_at>=? ORDER BY start_at LIMIT 100').bind(cid, t0 + 'T00:00').all()).results || [];
+    const reqs = (await d.prepare("SELECT submittal_id, name FROM candidates WHERE client_id=? AND client_decision='interview' AND stage IN ('Submitted','Client review')").bind(cid).all()).results || [];
+    for (const r of reqs) {
+      const a = await d.prepare("SELECT body FROM activity WHERE submittal_id=? AND kind='interview' ORDER BY id DESC LIMIT 1").bind(r.submittal_id).first();
+      try { r.times = (JSON.parse((a && a.body) || '{}').times) || []; } catch { r.times = []; }
+    }
+    const st = await d.prepare('SELECT booking_url FROM client_settings WHERE client_id=?').bind(cid).first();
+    const q = url.searchParams;
+    return html(V.calendarPage({ client: user.client, email: user.email, events, requests: reqs, bookingUrl: st && st.booking_url, today: t0, flash: q.get('sent') ? 'Request sent. Your recruiter will confirm a time.' : '' }));
+  }
+  if (path === '/portal/calendar/request' && req.method === 'POST') {
+    const form = await req.formData().catch(() => null);
+    const topic = oneLine(form && form.get('topic'), 200);
+    const tz = /^[A-Za-z_]{1,30}(\/[A-Za-z_+\-0-9]{1,40}){0,2}$/.test(String((form && form.get('tz')) || '')) ? String(form.get('tz')) : 'America/New_York';
+    const slots = (form ? form.getAll('slot') : []).map(String).filter((v) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v)).slice(0, 2);
+    if (!topic || !slots.length) return redirect('/portal/calendar');
+    const times = slots.map((x) => V.fmtSlot(x, tz));
+    await d.prepare('INSERT INTO activity(client_id,kind,body,by_email,created_at) VALUES(?,?,?,?,?)').bind(cid, 'meeting_request', JSON.stringify({ topic, slots, tz, times }), user.email, now()).run();
+    notify(env, ctx, `${user.client.name}: meeting request`, `${user.email} (${user.client.name}) asked to meet.\n\nTopic: ${topic}\nTimes that work: ${times.join('; ')}\n\nThe Recruiting Desk adds a follow-up within a minute.`, user.email);
+    return redirect('/portal/calendar?sent=1');
+  }
+  let cm = path.match(/^\/portal\/calendar\/([^/]+)\.ics$/);
+  if (cm && req.method === 'GET') {
+    const e = await d.prepare('SELECT * FROM events WHERE id=? AND client_id=?').bind(decodeURIComponent(cm[1]), cid).first();
+    if (!e) return redirect('/portal/calendar');
+    const start = wallToUtc(e.start_at, e.tz || 'America/New_York');
+    const end = e.end_at ? wallToUtc(e.end_at, e.tz || 'America/New_York') : start + (e.kind === 'interview' ? 60 : 30) * 60000;
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//ExigentHR//Client Portal//EN', 'METHOD:PUBLISH', 'BEGIN:VEVENT', `UID:${icsText(e.id)}@exigenthr.com`, `DTSTAMP:${icsDate(Date.now())}`, `DTSTART:${icsDate(start)}`, `DTEND:${icsDate(end)}`,
+      `SUMMARY:${icsText((e.kind === 'interview' ? 'Interview: ' : '') + (e.title || 'ExigentHR'))}`, ...(e.location ? [`LOCATION:${icsText(e.location)}`] : []), `DESCRIPTION:${icsText([e.with_text ? 'With: ' + e.with_text : '', 'ExigentHR Client Portal: ' + url.origin + '/portal/calendar'].filter(Boolean).join('\n'))}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    return new Response(ics, { headers: { 'content-type': 'text/calendar; charset=utf-8', 'content-disposition': 'attachment; filename="exigenthr-event.ics"', 'cache-control': 'private, no-store' } });
+  }
+
   if (path === '/portal' && req.method === 'GET') {
     const jobs = (await d.prepare("SELECT * FROM jobs WHERE client_id=? ORDER BY CASE status WHEN 'Requested' THEN 0 WHEN 'Open' THEN 1 WHEN 'On hold' THEN 2 ELSE 3 END, opened_on DESC").bind(cid).all()).results || [];
     const cands = (await d.prepare('SELECT * FROM candidates WHERE client_id=? ORDER BY submitted_on DESC').bind(cid).all()).results || [];
@@ -226,14 +348,14 @@ export async function handlePortal(req, env, ctx) {
     return html(V.jobPage({ client: user.client, email: user.email, job, cands }));
   }
 
-  m = path.match(/^\/portal\/candidates\/([^/]+)(\/(resume|decision|comment))?$/);
+  m = path.match(/^\/portal\/candidates\/([^/]+)(\/(resume|decision|comment|rating))?$/);
   if (m) {
     const c = await loadCandidate(d, user, decodeURIComponent(m[1]));
     if (!c) return redirect('/portal');
     const action = m[3];
     if (!action && req.method === 'GET') {
       const f = url.searchParams.get('done');
-      return candidateView(d, user, c, f === 'interview' ? "Got it. Your recruiter will reach out to set up the interview." : f === 'pass' ? 'Thanks for the feedback. We marked this candidate as passed.' : f === 'comment' ? 'Comment sent to your recruiter.' : '');
+      return candidateView(d, user, c, f === 'interview' ? "Got it. Your recruiter will reach out to set up the interview." : f === 'pass' ? 'Thanks for the feedback. We marked this candidate as passed.' : f === 'comment' ? 'Comment sent to your recruiter.' : f === 'rating' ? 'Rating saved.' : '');
     }
     if (action === 'resume' && req.method === 'GET') {
       const r = await d.prepare('SELECT data FROM resumes WHERE submittal_id=?').bind(c.submittal_id).first();
@@ -266,6 +388,17 @@ export async function handlePortal(req, env, ctx) {
       notify(env, ctx, `${user.client.name}: ${decision === 'interview' ? 'interview requested' : 'passed'} on ${c.name}`,
         `${user.email} (${user.client.name}) ${decision === 'interview' ? 'asked to interview' : 'passed on'} ${c.name}.${extra}\n${note ? '\nNote: ' + note + '\n' : ''}\nThe Recruiting Desk picks this up within a minute.`, user.email);
       return redirect(`/portal/candidates/${encodeURIComponent(c.submittal_id)}?done=${decision}`);
+    }
+    if (action === 'rating' && req.method === 'POST') {
+      const form = await req.formData().catch(() => null);
+      const r = Math.round(Number(form && form.get('rating')));
+      if (r >= 0 && r <= 5) {
+        await d.batch([
+          d.prepare('UPDATE candidates SET client_rating=? WHERE submittal_id=?').bind(r || null, c.submittal_id),
+          d.prepare('INSERT INTO activity(client_id,kind,submittal_id,job_id,body,by_email,created_at) VALUES(?,?,?,?,?,?,?)').bind(cid, 'rating', c.submittal_id, c.job_id, JSON.stringify({ rating: r }), user.email, now()),
+        ]);
+      }
+      return redirect(`/portal/candidates/${encodeURIComponent(c.submittal_id)}?done=rating`);
     }
     if (action === 'comment' && req.method === 'POST') {
       const form = await req.formData().catch(() => null);

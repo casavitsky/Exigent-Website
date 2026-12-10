@@ -45,6 +45,21 @@ const TOOLS = [
     inputSchema: { type: 'object', required: ['clientId', 'active'], properties: { clientId: { type: 'string' }, active: { type: 'boolean' } } },
   },
   {
+    name: 'upload_document',
+    description: 'Add a document to a client\'s Document Center: a fee agreement, invoice, guarantee terms or other file (base64, up to 1.9 MB).',
+    inputSchema: { type: 'object', required: ['clientId', 'category', 'name', 'dataBase64'], properties: { clientId: { type: 'string' }, category: { type: 'string', enum: ['Fee agreement', 'Invoice', 'Guarantee terms', 'Other'] }, label: { type: 'string' }, name: { type: 'string' }, type: { type: 'string' }, dataBase64: { type: 'string' } } },
+  },
+  {
+    name: 'list_documents',
+    description: 'List the documents in a client\'s Document Center.',
+    inputSchema: { type: 'object', required: ['clientId'], properties: { clientId: { type: 'string' } } },
+  },
+  {
+    name: 'delete_document',
+    description: 'Remove a document from a client\'s Document Center.',
+    inputSchema: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } },
+  },
+  {
     name: 'send_candidate_alerts',
     description: 'Email a client\'s portal contacts about newly submitted candidates (call after sync_client and resume uploads, with the ids sync_client returned in newCandidates). Each candidate is only ever announced once.',
     inputSchema: { type: 'object', required: ['clientId', 'submittalIds'], properties: { clientId: { type: 'string' }, submittalIds: { type: 'array', items: { type: 'string' } } } },
@@ -99,12 +114,24 @@ async function syncClient(d, a) {
     subIds.push(id);
     stmts.push(d.prepare(`INSERT INTO candidates(submittal_id,job_id,client_id,name,title,employer,location,summary,highlights,desired_comp,stage,submitted_on,resume_name,resume_type,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
       ON CONFLICT(submittal_id) DO UPDATE SET job_id=excluded.job_id,client_id=excluded.client_id,name=excluded.name,title=excluded.title,employer=excluded.employer,location=excluded.location,summary=excluded.summary,highlights=excluded.highlights,desired_comp=excluded.desired_comp,stage=excluded.stage,submitted_on=excluded.submitted_on,resume_name=excluded.resume_name,resume_type=excluded.resume_type,updated_at=excluded.updated_at,
-      client_decision=CASE WHEN excluded.stage IN ('Submitted','Client review') THEN candidates.client_decision ELSE NULL END`)
+      client_decision=CASE WHEN excluded.stage IN ('Submitted','Client review') THEN candidates.client_decision ELSE NULL END,
+      pending_stage=CASE WHEN excluded.stage<>candidates.stage OR excluded.stage=candidates.pending_stage THEN NULL ELSE candidates.pending_stage END`)
       .bind(id, s(c.jobId, 120), cid, s(c.name, 160), s(c.title, 200), s(c.employer, 200), s(c.location, 160), s(c.summary, 6000), s(c.highlights, 6000), n(c.desiredComp), s(c.stage, 40), s(c.submittedOn, 30), s(c.resumeName, 160), s(c.resumeType, 120), t));
   }
   const notIn = subIds.length ? ` AND submittal_id NOT IN (${subIds.map(() => '?').join(',')})` : '';
   stmts.push(d.prepare(`DELETE FROM resumes WHERE submittal_id IN (SELECT submittal_id FROM candidates WHERE client_id=?${notIn})`).bind(cid, ...subIds));
   stmts.push(d.prepare(`DELETE FROM candidates WHERE client_id=?${notIn}`).bind(cid, ...subIds));
+  // Calendar: interviews always replaced; meetings only when the desk could read Outlook.
+  if (Array.isArray(a.events)) {
+    const kinds = a.meetingsKnown ? ['interview', 'meeting'] : ['interview'];
+    stmts.push(d.prepare(`DELETE FROM events WHERE client_id=? AND kind IN (${kinds.map(() => '?').join(',')})`).bind(cid, ...kinds));
+    for (const e of a.events.slice(0, 300)) {
+      const kind = e.kind === 'meeting' ? 'meeting' : 'interview';
+      if (!kinds.includes(kind) || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(e.at || ''))) continue;
+      stmts.push(d.prepare('INSERT OR REPLACE INTO events(id,client_id,kind,title,start_at,end_at,tz,with_text,location,submittal_id,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
+        .bind(cid + ':' + s(e.id, 160), cid, kind, s(e.title, 200), String(e.at), /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(e.end || '')) ? String(e.end) : null, s(e.tz, 60) || 'America/New_York', s(e.with, 300), s(e.location, 300), s(e.submittalId, 120), t));
+    }
+  }
   await d.batch(stmts);
 
   // Which resumes are missing or out of date?
@@ -143,6 +170,29 @@ async function getActivity(d, a) {
   const limit = Math.min(Math.max(n(a.limit) || 100, 1), 500);
   const rows = (await d.prepare('SELECT a.id, a.client_id, cl.name AS client_name, a.kind, a.submittal_id, a.job_id, a.body, a.by_email, a.created_at, c.name AS candidate_name FROM activity a LEFT JOIN clients cl ON cl.id=a.client_id LEFT JOIN candidates c ON c.submittal_id=a.submittal_id WHERE a.synced=0 ORDER BY a.id LIMIT ?').bind(limit).all()).results || [];
   return { activity: rows.map((r) => ({ id: r.id, clientId: r.client_id, clientName: r.client_name, kind: r.kind, submittalId: r.submittal_id, jobId: r.job_id, candidateName: r.candidate_name, by: r.by_email, at: r.created_at, ...JSON.parse(r.body || '{}') })) };
+}
+
+const DOC_CATS = ['Fee agreement', 'Invoice', 'Guarantee terms', 'Other'];
+async function uploadDocument(d, a) {
+  const cid = s(a.clientId, 120);
+  if (!cid || !(await d.prepare('SELECT 1 FROM clients WHERE id=?').bind(cid).first())) throw new Error('Unknown client. Sync the client first.');
+  const cat = DOC_CATS.includes(a.category) ? a.category : 'Other';
+  let bytes;
+  try { const bin = atob(String(a.dataBase64 || '')); bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); } catch { throw new Error('dataBase64 is not valid base64'); }
+  if (!bytes.length) throw new Error('The file is empty');
+  if (bytes.length > 1900000) throw new Error('Files over 1.9 MB can\'t go in the Document Center');
+  const id = 'doc-' + crypto.randomUUID();
+  const name = (s(a.name, 160) || 'document.pdf').replace(/[\r\n"]/g, '_');
+  await d.prepare('INSERT INTO documents(id,client_id,category,label,name,type,size,data,created_at) VALUES(?,?,?,?,?,?,?,?,?)').bind(id, cid, cat, s(a.label, 160), name, s(a.type, 120) || 'application/octet-stream', bytes.length, bytes, now()).run();
+  return { ok: true, id, category: cat, name, bytes: bytes.length };
+}
+async function listDocuments(d, a) {
+  const rows = (await d.prepare('SELECT id, category, label, name, type, size, created_at FROM documents WHERE client_id=? ORDER BY created_at DESC').bind(s(a.clientId, 120)).all()).results || [];
+  return { documents: rows.map((r) => ({ id: r.id, category: r.category, label: r.label, name: r.name, type: r.type, bytes: r.size, addedAt: r.created_at })) };
+}
+async function deleteDocument(d, a) {
+  const r = await d.prepare('DELETE FROM documents WHERE id=?').bind(s(a.id, 80)).run();
+  return { ok: true, deleted: (r.meta && r.meta.changes) || 0 };
 }
 
 // Emails each active contact once about candidates they haven't been told about yet.
@@ -215,7 +265,7 @@ async function getWebResume(d, a) {
   return { id, name: r.name, type: r.type, bytes: u.length, dataBase64: btoa(bin) };
 }
 
-const HANDLERS = { send_candidate_alerts: sendAlerts, get_web_resume: getWebResume, sync_client: syncClient, upload_resume: uploadResume, get_client_activity: getActivity, mark_activity_synced: markSynced, set_client_access: setAccess, list_portal_clients: (d) => listClients(d) };
+const HANDLERS = { upload_document: uploadDocument, list_documents: listDocuments, delete_document: deleteDocument, send_candidate_alerts: sendAlerts, get_web_resume: getWebResume, sync_client: syncClient, upload_resume: uploadResume, get_client_activity: getActivity, mark_activity_synced: markSynced, set_client_access: setAccess, list_portal_clients: (d) => listClients(d) };
 
 const rpc = (id, result) => ({ jsonrpc: '2.0', id, result });
 const rpcErr = (id, code, message) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message } });

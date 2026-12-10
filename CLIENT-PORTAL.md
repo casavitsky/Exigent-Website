@@ -73,3 +73,10 @@ The Recruiting Desk checks for client actions every minute while it is open.
 - **Interview requests** offer up to three times (in the client's own time zone) plus your booking link, which the desk sends from your outreach settings.
 - **Passing** requires a reason (compensation, experience, industry, location, fit, role filled, other). The desk records it on the submittal.
 - **Compare side by side** on each role with two or more candidates.
+
+## Side menu: Overview, Open Jobs, Candidate Pipeline, Document Center, My Calendar
+
+- **Candidate Pipeline** (/portal/pipeline): columns To review, Interviewing, Offer, Hired, Passed. Clients drag cards (or use "Move to…"); nothing saves until they press **Confirm changes**. Allowed moves: To review → Interviewing or Passed; Interviewing → Offer or Passed; Offer → Hired or Passed. Passing needs a reason. Interview and pass requests apply in the desk automatically. Moves to Offer and Hired show "Waiting on recruiter" and create a desk follow-up; they only take effect when you change the stage in the desk and sync.
+- **Document Center** (/portal/documents): fee agreement, invoices, guarantee terms, other. Upload from the client's portal panel in the desk (two clicks). Up to 1.9 MB per file.
+- **My Calendar** (/portal/calendar): scheduled interviews from the desk (Scheduled, today or later) and Outlook meetings that include the client's contacts (next 60 days), refreshed on every sync. "Add to my calendar" downloads an .ics. Clients can book with your booking link or request a meeting (comes in as a desk follow-up).
+- **Ratings**: clients rate candidates 1–5 stars on the profile; it shows on the pipeline, job lists and compare, and is saved on the submittal in the desk.

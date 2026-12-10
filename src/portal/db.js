@@ -19,13 +19,25 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS passwords (email TEXT PRIMARY KEY, hash TEXT NOT NULL, salt TEXT NOT NULL, iter INTEGER NOT NULL, updated_at TEXT)`,
   `CREATE TABLE IF NOT EXISTS client_settings (client_id TEXT PRIMARY KEY, booking_url TEXT)`,
   `CREATE TABLE IF NOT EXISTS alerts (submittal_id TEXT PRIMARY KEY, sent_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS documents (id TEXT PRIMARY KEY, client_id TEXT NOT NULL, category TEXT NOT NULL, label TEXT, name TEXT, type TEXT, size INTEGER, data BLOB NOT NULL, created_at TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS documents_client ON documents(client_id)`,
+  `CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, client_id TEXT NOT NULL, kind TEXT NOT NULL, title TEXT, start_at TEXT NOT NULL, end_at TEXT, tz TEXT, with_text TEXT, location TEXT, submittal_id TEXT, updated_at TEXT)`,
+  `CREATE INDEX IF NOT EXISTS events_client ON events(client_id, start_at)`,
   `CREATE TABLE IF NOT EXISTS login_attempts (key TEXT PRIMARY KEY, count INTEGER NOT NULL, window_start INTEGER NOT NULL)`,
+];
+
+// Columns added after launch. Each runs once; "duplicate column" errors mean it already ran.
+const COLUMNS = [
+  'ALTER TABLE candidates ADD COLUMN client_rating INTEGER',
+  'ALTER TABLE candidates ADD COLUMN pending_stage TEXT',
 ];
 
 let ready = null;
 export function db(env) {
   if (!env.PORTAL_DB) throw new Error('PORTAL_DB binding is missing');
-  if (!ready) ready = env.PORTAL_DB.batch(SCHEMA.map((s) => env.PORTAL_DB.prepare(s))).catch((e) => { ready = null; throw e; });
+  if (!ready) ready = env.PORTAL_DB.batch(SCHEMA.map((s) => env.PORTAL_DB.prepare(s)))
+    .then(async () => { for (const q of COLUMNS) { try { await env.PORTAL_DB.prepare(q).run(); } catch (e) { if (!/duplicate column/i.test(String(e && e.message))) throw e; } } })
+    .catch((e) => { ready = null; throw e; });
   return ready.then(() => env.PORTAL_DB);
 }
 

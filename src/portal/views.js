@@ -59,9 +59,28 @@ textarea{min-height:110px;resize:vertical}input:focus,textarea:focus,select:focu
 .pre{white-space:pre-wrap}.comment{border-top:1px solid var(--line);padding:12px 0}.comment:first-child{border-top:0}
 .login{max-width:440px;margin:60px auto}.login .card{padding:30px}.login img{height:56px;margin:0 auto 18px;display:block}
 .empty{color:var(--mute);padding:8px 4px}
-footer{font-size:13px;color:var(--mute);text-align:center;padding:24px 0}`;
+footer{font-size:13px;color:var(--mute);text-align:center;padding:24px 0}
+header .wrap{max-width:1320px}
+.shell{display:grid;grid-template-columns:230px minmax(0,1fr);gap:24px;max-width:1320px;margin:0 auto;padding:0 20px}.shell main{padding-top:24px;min-width:0}.shell .wrap{max-width:none;padding:0}
+.side{position:sticky;top:0;align-self:start;padding:24px 0}.side nav{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px}
+.side a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;text-decoration:none;color:var(--ink);font-size:15px;font-weight:500}
+.side a:hover{background:var(--tint)}.side a.on{background:#e2f5ea;color:var(--green-d);font-weight:600}.side svg{flex:none;width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.side .badge{margin-left:auto;background:#fff4d6;color:#7a5600;font-size:12px;font-weight:700;border-radius:99px;padding:1px 8px}.side hr{border:0;border-top:1px solid var(--line);margin:6px 4px}
+@media(max-width:860px){.shell{grid-template-columns:minmax(0,1fr);gap:0}.side{position:static;padding:12px 0 0}.side nav{display:flex;overflow-x:auto;gap:4px;padding:6px;-webkit-overflow-scrolling:touch}.side a{white-space:nowrap;padding:8px 12px;font-size:14px}.side hr{display:none}}
+.stars{display:inline-flex;gap:1px;color:#e0a100;font-size:15px;letter-spacing:0;line-height:1}.stars .off{color:#d4dad6}
+.rate{display:inline-flex;flex-direction:row-reverse;gap:2px}.rate button{background:none;border:0;padding:2px;font-size:26px;line-height:1;color:#d4dad6;cursor:pointer}.rate button.on{color:#e0a100}
+.rate button:hover,.rate button:hover~button{color:#f0b400}
+.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(185px,1fr);gap:12px;overflow-x:auto;padding-bottom:8px;-webkit-overflow-scrolling:touch}
+.col{background:#eef2ef;border:2px dashed transparent;border-radius:12px;padding:10px;min-height:260px;transition:background .15s,border-color .15s}.col h3{font-size:14px;font-weight:700;margin:2px 4px 10px;display:flex;gap:8px;align-items:center}.col h3 .s{font-weight:500}
+.col.can{border-color:#9ccfb0;background:#e8f5ed}.col.over{border-color:var(--green);background:#dff1e6}.col.no{opacity:.45}
+.kc{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:14px}.kc[draggable=true]{cursor:grab}.kc.moved{border:2px solid var(--green);box-shadow:0 4px 14px rgba(12,156,76,.18)}
+.kc a.n{font-weight:700;text-decoration:none;color:var(--ink);font-size:15px}.kc select{margin-top:8px;padding:6px 8px;font-size:13px}
+.tray{position:sticky;bottom:0;background:#fff;border:2px solid var(--green);border-radius:12px;padding:14px 16px;margin-top:14px;box-shadow:0 -6px 20px rgba(0,0,0,.06)}
+.tray li{margin:6px 0}.tray select{width:auto;padding:5px 8px;font-size:13px;margin-left:6px}
+.cal-day{border-top:1px solid var(--line);padding:12px 0}.cal-day:first-child{border-top:0}.ev{display:flex;gap:14px;align-items:flex-start;padding:8px 0}.ev .tm{width:92px;flex:none;font-weight:600;font-size:14px}.ev .k{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.doc{display:flex;gap:12px;align-items:center;padding:12px 4px;border-top:1px solid var(--line)}.doc:first-of-type{border-top:0}.doc .ic{width:38px;height:38px;border-radius:8px;background:#e2f5ea;color:var(--green-d);display:grid;place-items:center;font-size:11px;font-weight:700;flex:none}`;
 
-export function page({ title, body, client, email }) {
+export function page({ title, body, client, email, active }) {
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)} · ExigentHR Client Portal</title><meta name="robots" content="noindex,nofollow">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -69,9 +88,30 @@ export function page({ title, body, client, email }) {
 <style>${CSS}</style></head><body>
 ${client ? `<header><div class="wrap"><a href="/portal"><img src="/assets/exigenthr-logo.webp" alt="ExigentHR" width="136" height="44"></a>
 <div class="who"><strong>${esc(client.name)}</strong>${esc(email)} · <a href="/portal/account">Account</a> · <form method="post" action="/portal/logout"><button class="linkbtn" type="submit">Sign out</button></form></div></div></header>` : ''}
-<main><div class="wrap">${body}</div></main>
+${client ? `<div class="shell">${sideNav(client, active)}<main><div class="wrap">${body}</div></main></div>` : `<main><div class="wrap">${body}</div></main>`}
 <footer>ExigentHR Recruiting · Questions? Call 727.634.7377 or email <a href="mailto:coles@exigenthr.com">coles@exigenthr.com</a></footer>
 </body></html>`;
+}
+
+const ICONS = {
+  home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
+  jobs: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/>',
+  pipeline: '<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/>',
+  docs: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  request: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+  account: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+};
+function sideNav(client, active) {
+  const n = client.nav || {};
+  const item = (key, href, label, badge) => `<a href="${href}" class="${active === key ? 'on' : ''}"${active === key ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[key]}</svg>${label}${badge ? `<span class="badge">${badge}</span>` : ''}</a>`;
+  return `<aside class="side"><nav aria-label="Portal">${item('home', '/portal', 'Overview')}${item('jobs', '/portal/jobs', 'Open Jobs')}${item('pipeline', '/portal/pipeline', 'Candidate Pipeline', n.review)}${item('docs', '/portal/documents', 'Document Center')}${item('calendar', '/portal/calendar', 'My Calendar', n.upcoming)}<hr>${item('request', '/portal/request', 'Request a role')}${item('account', '/portal/account', 'Account')}</nav></aside>`;
+}
+
+export function stars(r) {
+  const v = Math.max(0, Math.min(5, Number(r) || 0));
+  if (!v) return '';
+  return `<span class="stars" title="${v} out of 5" aria-label="Rated ${v} out of 5">${[1, 2, 3, 4, 5].map((i) => `<span class="${i <= v ? '' : 'off'}">★</span>`).join('')}</span>`;
 }
 
 export function loginPage({ sent, error, email = '' } = {}) {
@@ -114,7 +154,7 @@ export function dashboard({ client, email, jobs, cands, flash, hasPassword = tru
 <span class="s">${cs.length} candidate${cs.length === 1 ? '' : 's'}</span>${n ? pill({ label: `${n} to review`, tone: 'warn' }) : ''}${j.status === 'Requested' ? pill({ label: 'Request received', tone: 'info' }) : j.status !== 'Open' ? pill({ label: j.status, tone: 'mute' }) : ''}</a></li>`;
   };
   return page({
-    title: 'Dashboard', client, email,
+    title: 'Overview', client, email, active: 'home',
     body: `${flash ? `<div class="note">${esc(flash)}</div>` : ''}${hasPassword ? '' : `<div class="note" style="background:#e6eefc;border-color:#c9d8f5;color:#1d3566"><a href="/portal/account">Set a password</a> so you can sign in without waiting for an email.</div>`}
 <div class="row" style="margin-bottom:18px"><h1 style="margin:0">Your recruiting</h1><span class="spacer"></span><a class="btn" href="/portal/request">Request a new role</a></div>
 <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));margin-bottom:16px">
@@ -130,14 +170,14 @@ ${closed.length ? `<div class="card"><h2>Past roles</h2><ul class="list">${close
 function candRow(c, jobs) {
   const j = jobs && jobs.find((x) => x.id === c.job_id);
   return `<li><a class="item" href="/portal/candidates/${encodeURIComponent(c.submittal_id)}"><span class="grow"><span class="t">${esc(c.name)}</span><br><span class="s">${esc([c.title, c.employer].filter(Boolean).join(' at '))}${j ? ' · for ' + esc(j.title) : ''}</span></span>
-<span class="s">${c.submitted_on ? 'Submitted ' + esc(fmtDate(c.submitted_on)) : ''}</span>${pill(clientStatus(c))}</a></li>`;
+${stars(c.client_rating)}<span class="s">${c.submitted_on ? 'Submitted ' + esc(fmtDate(c.submitted_on)) : ''}</span>${pill(clientStatus(c))}</a></li>`;
 }
 
 export function jobPage({ client, email, job, cands }) {
   const order = { 'Awaiting your review': 0, 'Interview requested': 1, Interviewing: 2, 'Offer stage': 3, Hired: 4, Passed: 9 };
   const sorted = [...cands].sort((a, b) => (order[clientStatus(a).label] ?? 5) - (order[clientStatus(b).label] ?? 5));
   return page({
-    title: job.title, client, email,
+    title: job.title, client, email, active: 'jobs',
     body: `<div class="crumb"><a href="/portal">← All roles</a></div>
 <div class="card"><div class="row"><h1 style="margin:0">${esc(job.title)}</h1>${job.status !== 'Open' ? pill({ label: job.status === 'Requested' ? 'Request received' : job.status, tone: 'mute' }) : ''}</div>
 <div class="s" style="margin-top:6px">${esc([job.location, job.workplace, range(job.salary_min, job.salary_max)].filter(Boolean).join(' · '))}${job.opened_on ? ' · Opened ' + esc(fmtDate(job.opened_on)) : ''}</div>
@@ -150,12 +190,13 @@ export function candidatePage({ client, email, job, c, comments, flash, error, h
   const st = clientStatus(c);
   const canDecide = ['Submitted', 'Client review'].includes(c.stage) && !c.client_decision;
   return page({
-    title: c.name, client, email,
+    title: c.name, client, email, active: 'pipeline',
     body: `<div class="crumb"><a href="/portal">All roles</a> / ${job ? `<a href="/portal/jobs/${encodeURIComponent(job.id)}">${esc(job.title)}</a>` : ''}</div>
 ${flash ? `<div class="note">${esc(flash)}</div>` : ''}${error ? `<div class="err">${esc(error)}</div>` : ''}
 <div class="grid two"><div>
-<div class="card"><div class="row"><h1 style="margin:0">${esc(c.name)}</h1>${pill(st)}</div>
+<div class="card"><div class="row"><h1 style="margin:0">${esc(c.name)}</h1>${pill(st)}${c.pending_stage ? pill({ label: `Waiting on recruiter: ${c.pending_stage === 'Placed' ? 'Hired' : c.pending_stage}`, tone: 'info' }) : ''}</div>
 <div class="s" style="margin-top:4px">${esc([c.title, c.employer].filter(Boolean).join(' at '))}</div>
+<form method="post" action="/portal/candidates/${encodeURIComponent(c.submittal_id)}/rating" class="row" style="margin-top:8px;gap:8px"><span class="s">Your rating</span><span class="rate">${[5, 4, 3, 2, 1].map((i) => `<button type="submit" name="rating" value="${i}" class="${i <= (c.client_rating || 0) ? 'on' : ''}" title="${i} star${i > 1 ? 's' : ''}" aria-label="Rate ${i} out of 5">★</button>`).join('')}</span>${c.client_rating ? `<button type="submit" name="rating" value="0" class="linkbtn s">Clear</button>` : ''}</form>
 <div class="s">${esc([c.location, c.desired_comp ? 'Target pay ' + money(c.desired_comp) : '', c.submitted_on ? 'Submitted ' + fmtDate(c.submitted_on) : ''].filter(Boolean).join(' · '))}</div>
 ${c.summary ? `<h3 style="margin-top:18px">Recruiter summary</h3><div class="pre">${esc(c.summary)}</div>` : ''}
 ${c.highlights ? `<h3 style="margin-top:18px">Highlights</h3><div class="pre">${esc(c.highlights)}</div>` : ''}
@@ -183,7 +224,7 @@ ${decided && decided.times && decided.times.length ? `<div class="s">Times you o
 export function requestPage({ client, email, error, values = {} }) {
   const v = (k) => esc(values[k] || '');
   return page({
-    title: 'Request a new role', client, email,
+    title: 'Request a new role', client, email, active: 'request',
     body: `<div class="crumb"><a href="/portal">← All roles</a></div><div class="card" style="max-width:720px"><h1>Request a new role</h1>
 <p class="s">Tell us about the opening. Your recruiter will follow up, usually the same business day, and first candidates typically arrive within 2–3 business days of kickoff.</p>
 ${error ? `<div class="err">${esc(error)}</div>` : ''}
@@ -200,7 +241,7 @@ ${error ? `<div class="err">${esc(error)}</div>` : ''}
 
 export function accountPage({ client, email, hasPassword, welcome, flash, error }) {
   return page({
-    title: 'Account', client, email,
+    title: 'Account', client, email, active: 'account',
     body: `<div class="login" style="margin-top:30px"><div class="card">
 <h1>${welcome ? "You're signed in" : 'Your account'}</h1>
 ${flash ? `<div class="note">${esc(flash)}</div>` : ''}${error ? `<div class="err">${esc(error)}</div>` : ''}
@@ -223,13 +264,13 @@ export function comparePage({ client, email, job, cands, all }) {
   const row = (label, f) => `<tr><th scope="row">${label}</th>${list.map((c) => `<td>${f(c)}</td>`).join('')}</tr>`;
   const clip = (t) => (t ? `<div class="clip pre">${esc(t)}</div>` : '<span class="s">None</span>');
   return page({
-    title: 'Compare · ' + job.title, client, email,
+    title: 'Compare · ' + job.title, client, email, active: 'jobs',
     body: `<style>.cmp{overflow-x:auto;-webkit-overflow-scrolling:touch}.cmp table{border-collapse:separate;border-spacing:0;min-width:100%}.cmp th,.cmp td{vertical-align:top;text-align:left;padding:12px 14px;border-top:1px solid var(--line);font-size:14px;min-width:230px;max-width:300px}
 .cmp th[scope=row]{position:sticky;left:0;background:#fff;min-width:110px;max-width:130px;color:var(--mute);font-weight:600;z-index:1}.cmp thead td{border-top:0}.cmp .clip{max-height:11em;overflow:auto}</style>
 <div class="crumb"><a href="/portal/jobs/${encodeURIComponent(job.id)}">← ${esc(job.title)}</a></div>
 <div class="card"><div class="row"><h1 style="margin:0">Compare candidates</h1>${passed ? `<a href="?all=${all ? '0' : '1'}" style="margin-left:auto" class="s">${all ? 'Hide' : 'Show'} ${passed} passed</a>` : ''}</div>
 <div class="s" style="margin-top:4px">${esc(job.title)}${job.location ? ' · ' + esc(job.location) : ''}</div>
-${list.length ? `<div class="cmp" style="margin-top:14px"><table><thead><tr><th scope="row"></th>${list.map((c) => `<td><a href="${href(c)}" style="font-weight:700;font-size:16px">${esc(c.name)}</a><div style="margin-top:6px">${pill(clientStatus(c))}</div></td>`).join('')}</tr></thead><tbody>
+${list.length ? `<div class="cmp" style="margin-top:14px"><table><thead><tr><th scope="row"></th>${list.map((c) => `<td><a href="${href(c)}" style="font-weight:700;font-size:16px">${esc(c.name)}</a><div style="margin-top:6px">${pill(clientStatus(c))}</div>${c.client_rating ? `<div style="margin-top:6px">${stars(c.client_rating)}</div>` : ''}</td>`).join('')}</tr></thead><tbody>
 ${row('Current role', (c) => esc([c.title, c.employer].filter(Boolean).join(' at ')) || '<span class="s">Not listed</span>')}
 ${row('Location', (c) => esc(c.location || '') || '<span class="s">Not listed</span>')}
 ${row('Target pay', (c) => (c.desired_comp ? esc(money(c.desired_comp)) : '<span class="s">Not listed</span>'))}
@@ -239,5 +280,139 @@ ${row('Highlights', (c) => clip(c.highlights))}
 ${row('Resume', (c) => (c.has_resume ? `<a href="${href(c)}/resume">Download</a>` : '<span class="s">Not yet</span>'))}
 ${row('', (c) => `<a class="btn quiet" href="${href(c)}" style="padding:7px 14px;font-size:14px">Open profile</a>`)}
 </tbody></table></div>` : '<div class="empty" style="margin-top:12px">No candidates to compare.</div>'}</div>`,
+  });
+}
+
+// ---- Open Jobs
+export function jobsListPage({ client, email, jobs, cands }) {
+  const isOpen = (j) => ['Open', 'On hold', 'Requested'].includes(j.status);
+  const byJob = new Map();
+  for (const c of cands) { if (!byJob.has(c.job_id)) byJob.set(c.job_id, []); byJob.get(c.job_id).push(c); }
+  const card = (j) => {
+    const cs = byJob.get(j.id) || [];
+    const cnt = (l) => cs.filter((c) => clientStatus(c).label === l).length;
+    const review = cnt('Awaiting your review');
+    const inter = cs.filter((c) => ['Interview requested', 'Interviewing'].includes(clientStatus(c).label)).length;
+    return `<li><a class="item" href="/portal/jobs/${encodeURIComponent(j.id)}"><span class="grow"><span class="t">${esc(j.title)}</span><br><span class="s">${esc([j.location, j.workplace, range(j.salary_min, j.salary_max)].filter(Boolean).join(' · '))}${j.opened_on ? ' · Opened ' + esc(fmtDate(j.opened_on)) : ''}</span></span>
+<span class="s">${cs.length} submitted${inter ? ` · ${inter} interviewing` : ''}</span>${review ? pill({ label: `${review} to review`, tone: 'warn' }) : ''}${j.status === 'Requested' ? pill({ label: 'Request received', tone: 'info' }) : j.status !== 'Open' ? pill({ label: j.status, tone: 'mute' }) : ''}</a></li>`;
+  };
+  const open = jobs.filter(isOpen), closed = jobs.filter((j) => !isOpen(j));
+  return page({
+    title: 'Open Jobs', client, email, active: 'jobs',
+    body: `<div class="row" style="margin-bottom:18px"><h1 style="margin:0">Open Jobs</h1><span class="spacer"></span><a class="btn" href="/portal/request">Request a new role</a></div>
+<div class="card">${open.length ? `<ul class="list">${open.map(card).join('')}</ul>` : `<div class="empty">No open roles right now. <a href="/portal/request">Request a new role</a> and we'll get started.</div>`}</div>
+${closed.length ? `<div class="card"><h2>Past roles</h2><ul class="list">${closed.map(card).join('')}</ul></div>` : ''}`,
+  });
+}
+
+// ---- Candidate Pipeline
+export const PIPE_COLS = [
+  { key: 'review', label: 'To review' },
+  { key: 'interviewing', label: 'Interviewing' },
+  { key: 'offer', label: 'Offer' },
+  { key: 'hired', label: 'Hired' },
+  { key: 'passed', label: 'Passed' },
+];
+// Which moves a client may propose from each column.
+export const PIPE_MOVES = { review: ['interviewing', 'passed'], interviewing: ['offer', 'passed'], offer: ['hired', 'passed'], hired: [], passed: [] };
+const PENDING_COL = { Interviewing: 'interviewing', Offer: 'offer', Placed: 'hired', Declined: 'passed' };
+export function pipeCol(c) {
+  if (c.pending_stage && PENDING_COL[c.pending_stage]) return PENDING_COL[c.pending_stage];
+  const l = clientStatus(c).label;
+  return l === 'Awaiting your review' ? 'review' : l === 'Interview requested' || l === 'Interviewing' ? 'interviewing' : l === 'Offer stage' ? 'offer' : l === 'Hired' ? 'hired' : l === 'Passed' ? 'passed' : 'review';
+}
+export function pipelinePage({ client, email, jobs, cands, jobId, flash, error }) {
+  const jobMap = new Map(jobs.map((j) => [j.id, j]));
+  const list = cands.filter((c) => !jobId || c.job_id === jobId);
+  const cols = PIPE_COLS.map((col) => ({ ...col, items: list.filter((c) => pipeCol(c) === col.key) }));
+  const label = Object.fromEntries(PIPE_COLS.map((c) => [c.key, c.label]));
+  const card = (c, col) => {
+    const moves = PIPE_MOVES[col] || [];
+    const j = jobMap.get(c.job_id);
+    const st = clientStatus(c);
+    const note = c.pending_stage ? pill({ label: 'Waiting on recruiter', tone: 'info' }) : st.label === 'Interview requested' ? pill({ label: 'Requested', tone: 'info' }) : '';
+    return `<div class="kc" data-id="${esc(c.submittal_id)}" data-col="${col}" data-name="${esc(c.name)}"${moves.length && !c.pending_stage ? ' draggable="true"' : ''}>
+<a class="n" href="/portal/candidates/${encodeURIComponent(c.submittal_id)}">${esc(c.name)}</a>${c.client_rating ? ` <span style="margin-left:4px">${stars(c.client_rating)}</span>` : ''}
+<div class="s">${esc(c.title || '')}${!jobId && j ? `<br>${esc(j.title)}` : ''}</div>${note ? `<div style="margin-top:6px">${note}</div>` : ''}
+${moves.length && !c.pending_stage ? `<select class="mv" aria-label="Move ${esc(c.name)}"><option value="">Move to…</option>${moves.map((m) => `<option value="${m}">${label[m]}</option>`).join('')}</select>` : ''}</div>`;
+  };
+  return page({
+    title: 'Candidate Pipeline', client, email, active: 'pipeline',
+    body: `${flash ? `<div class="note">${esc(flash)}</div>` : ''}${error ? `<div class="err">${esc(error)}</div>` : ''}
+<div class="row" style="margin-bottom:6px"><h1 style="margin:0">Candidate Pipeline</h1><span class="spacer"></span>
+<form method="get" action="/portal/pipeline" class="row" style="gap:8px"><label for="jf" class="s" style="margin:0;font-weight:500">Role</label><select id="jf" name="job" onchange="this.form.submit()" style="width:auto">
+<option value="">All open roles</option>${jobs.map((j) => `<option value="${esc(j.id)}"${j.id === jobId ? ' selected' : ''}>${esc(j.title)}</option>`).join('')}</select><noscript><button class="btn quiet" type="submit">Show</button></noscript></form></div>
+<p class="s" style="margin-top:0">Drag a candidate to a new stage, or use "Move to…". Nothing changes until you review and confirm. Offers and hires are finalized with your recruiter.</p>
+<div class="board" id="board">${cols.map((col) => `<div class="col" data-col="${col.key}"><h3>${col.label} <span class="s">${col.items.length}</span></h3>${col.items.map((c) => card(c, col.key)).join('') || '<div class="s" style="padding:4px 6px">None</div>'}</div>`).join('')}</div>
+<form method="post" action="/portal/pipeline" id="tray" class="tray" hidden><input type="hidden" name="job" value="${esc(jobId || '')}">
+<strong id="trayTitle">Review your changes</strong><ul id="trayList" style="padding-left:18px;margin:8px 0"></ul>
+<div class="row"><button class="btn" type="submit">Confirm changes</button><button class="btn quiet" type="button" id="trayCancel">Discard</button><span class="s">Your recruiter is notified when you confirm.</span></div></form>
+<script>(function(){
+var MOVES=${JSON.stringify(PIPE_MOVES)},LABEL=${JSON.stringify(label)},REASONS=${JSON.stringify(PASS_REASONS)};
+var board=document.getElementById('board'),tray=document.getElementById('tray'),list=document.getElementById('trayList');var pend={};var drag=null;
+function col(k){return board.querySelector('.col[data-col="'+k+'"]')}
+function render(){var ids=Object.keys(pend);tray.hidden=!ids.length;list.innerHTML='';
+ ids.forEach(function(id){var p=pend[id];var li=document.createElement('li');li.textContent=p.name+': '+LABEL[p.from]+' → '+LABEL[p.to];
+  var h=document.createElement('input');h.type='hidden';h.name='move';h.value=id+'|'+p.to;li.appendChild(h);
+  if(p.to==='passed'){var sel=document.createElement('select');sel.name='reason_'+id;sel.required=true;sel.innerHTML='<option value="">Reason…</option>'+REASONS.map(function(r){return '<option'+(p.reason===r?' selected':'')+'>'+r+'</option>'}).join('');sel.onchange=function(){p.reason=sel.value};li.appendChild(sel)}
+  var x=document.createElement('button');x.type='button';x.className='linkbtn s';x.style.marginLeft='8px';x.textContent='Undo';x.onclick=function(){undo(id)};li.appendChild(x);list.appendChild(li)});
+ document.getElementById('trayTitle').textContent=ids.length===1?'Review your change':'Review your '+ids.length+' changes'}
+function move(el,to){var id=el.dataset.id;var from=pend[id]?pend[id].from:el.dataset.col;if(to===from){undo(id);return}
+ if((MOVES[from]||[]).indexOf(to)<0)return;pend[id]={from:from,to:to,name:el.dataset.name,el:el};el.classList.add('moved');col(to).appendChild(el);var s=el.querySelector('select.mv');if(s)s.value='';render()}
+function undo(id){var p=pend[id];if(!p)return;p.el.classList.remove('moved');col(p.from).appendChild(p.el);delete pend[id];render()}
+board.addEventListener('change',function(e){if(e.target.classList.contains('mv')&&e.target.value)move(e.target.closest('.kc'),e.target.value)});
+board.addEventListener('dragstart',function(e){var k=e.target.closest&&e.target.closest('.kc');if(!k)return;drag=k;try{e.dataTransfer.setData('text/plain',k.dataset.id)}catch(_){}var from=pend[k.dataset.id]?pend[k.dataset.id].from:k.dataset.col;
+ board.querySelectorAll('.col').forEach(function(c){var ok=(MOVES[from]||[]).indexOf(c.dataset.col)>=0||c.dataset.col===from;c.classList.add(ok?'can':'no')})});
+board.addEventListener('dragend',function(){drag=null;board.querySelectorAll('.col').forEach(function(c){c.classList.remove('can','no','over')})});
+board.addEventListener('dragover',function(e){var c=e.target.closest&&e.target.closest('.col');if(!c||!drag||!c.classList.contains('can'))return;e.preventDefault();board.querySelectorAll('.col.over').forEach(function(x){x!==c&&x.classList.remove('over')});c.classList.add('over')});
+board.addEventListener('drop',function(e){var c=e.target.closest&&e.target.closest('.col');if(!c||!drag)return;e.preventDefault();var k=drag;drag=null;move(k,c.dataset.col);board.querySelectorAll('.col').forEach(function(x){x.classList.remove('can','no','over')})});
+document.getElementById('trayCancel').onclick=function(){Object.keys(pend).forEach(undo)};
+window.addEventListener('beforeunload',function(e){if(Object.keys(pend).length&&!tray.dataset.sending){e.preventDefault();e.returnValue=''}});
+tray.addEventListener('submit',function(){tray.dataset.sending='1'});
+})();</script>`,
+  });
+}
+
+// ---- Document Center
+const DOC_ORDER = [['Fee agreement', 'Your signed fee agreement'], ['Invoice', 'Invoices'], ['Guarantee terms', 'Guarantee terms'], ['Other', 'Other documents']];
+const kb = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
+export function documentsPage({ client, email, docs }) {
+  const ext = (d) => (String(d.name || '').split('.').pop() || 'file').slice(0, 4).toUpperCase();
+  const row = (d) => `<div class="doc"><span class="ic">${esc(ext(d))}</span><span class="grow" style="flex:1"><a href="/portal/documents/${encodeURIComponent(d.id)}" style="font-weight:600;text-decoration:none">${esc(d.label || d.name)}</a><br><span class="s">${d.label ? esc(d.name) + ' · ' : ''}${esc(kb(d.size || 0))} · Added ${esc(fmtDate(d.created_at))}</span></span><a class="btn quiet" href="/portal/documents/${encodeURIComponent(d.id)}" style="padding:7px 14px;font-size:14px">Download</a></div>`;
+  return page({
+    title: 'Document Center', client, email, active: 'docs',
+    body: `<h1>Document Center</h1><p class="s" style="margin-top:0">Your agreement, invoices and guarantee terms with ExigentHR, in one place.</p>
+${DOC_ORDER.map(([cat, title]) => { const ds = docs.filter((d) => d.category === cat); if (!ds.length && cat === 'Other') return ''; return `<div class="card"><h2>${title}</h2>${ds.length ? ds.map(row).join('') : `<div class="empty">${cat === 'Invoice' ? 'No invoices yet.' : 'Nothing here yet. Ask your recruiter if you need a copy.'}</div>`}</div>`; }).join('')}`,
+  });
+}
+
+// ---- My Calendar
+export function calendarPage({ client, email, events, requests, bookingUrl, flash, error, today }) {
+  const days = new Map();
+  for (const e of events) { const d = e.start_at.slice(0, 10); if (!days.has(d)) days.set(d, []); days.get(d).push(e); }
+  const dayLabel = (d) => { const dt = new Date(d + 'T12:00:00Z'); const t = new Date(today + 'T12:00:00Z'); const diff = Math.round((dt - t) / 86400000); const base = dt.toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }); return diff === 0 ? 'Today · ' + base : diff === 1 ? 'Tomorrow · ' + base : base; };
+  const time = (v) => new Date(v + ':00Z').toLocaleTimeString('en-US', { timeZone: 'UTC', hour: 'numeric', minute: '2-digit' });
+  const tzA = (tz) => TZ_ABBR[tz] || tz || 'ET';
+  const ev = (e) => `<div class="ev"><div class="tm">${esc(time(e.start_at))}${e.end_at ? `<div class="s" style="font-weight:400">to ${esc(time(e.end_at))}</div>` : ''}<div class="s" style="font-weight:400">${esc(tzA(e.tz))}</div></div>
+<div style="flex:1"><div class="k" style="color:${e.kind === 'interview' ? 'var(--navy)' : 'var(--green-d)'}">${e.kind === 'interview' ? 'Interview' : 'Meeting with ExigentHR'}</div><div style="font-weight:600">${esc(e.title || '')}</div>
+<div class="s">${esc([e.with_text, e.location].filter(Boolean).join(' · '))}</div>
+<div style="margin-top:4px">${e.submittal_id ? `<a href="/portal/candidates/${encodeURIComponent(e.submittal_id)}" class="s">Candidate profile</a> · ` : ''}<a href="/portal/calendar/${encodeURIComponent(e.id)}.ics" class="s">Add to my calendar</a></div></div></div>`;
+  return page({
+    title: 'My Calendar', client, email, active: 'calendar',
+    body: `${flash ? `<div class="note">${esc(flash)}</div>` : ''}${error ? `<div class="err">${esc(error)}</div>` : ''}<h1>My Calendar</h1>
+<div class="grid two"><div>
+<div class="card"><h2>Coming up</h2>${days.size ? [...days.entries()].map(([d, es]) => `<div class="cal-day"><div class="s" style="font-weight:700;color:var(--ink)">${esc(dayLabel(d))}</div>${es.map(ev).join('')}</div>`).join('') : '<div class="empty">Nothing scheduled yet. Interviews your recruiter sets up and meetings with ExigentHR show up here.</div>'}</div>
+${requests.length ? `<div class="card"><h2>Interviews being scheduled</h2><p class="s" style="margin-top:0">You asked to interview these candidates. Your recruiter is confirming times.</p><ul class="list">${requests.map((r) => `<li><a class="item" href="/portal/candidates/${encodeURIComponent(r.submittal_id)}"><span class="grow"><span class="t">${esc(r.name)}</span><br><span class="s">${r.times && r.times.length ? 'You offered: ' + esc(r.times.join('; ')) : 'No times offered yet'}</span></span></a></li>`).join('')}</ul></div>` : ''}
+</div><div>
+<div class="card"><h2>Meet with ExigentHR</h2><p class="s" style="margin-top:0">Kickoff a new search, talk through candidates or review an offer.</p>
+${bookingUrl ? `<a class="btn" href="${esc(bookingUrl)}" target="_blank" rel="noopener" style="width:100%;text-align:center">Book a time</a><p class="s" style="text-align:center;margin:10px 0 0">Or suggest times below.</p>` : ''}
+<form method="post" action="/portal/calendar/request"><input type="hidden" name="tz" class="tzf" value="America/New_York">
+<label for="topic">What would you like to discuss?</label><input id="topic" name="topic" maxlength="200" required placeholder="e.g. Kickoff for a Purchasing Manager search">
+${[1, 2].map((i) => `<label for="ms${i}">Time option ${i}${i > 1 ? ' (optional)' : ''}</label><input id="ms${i}" name="slot" type="datetime-local" step="900"${i === 1 ? ' required' : ''}>`).join('')}
+<div class="s tzl" style="margin-top:4px">Times are in Eastern Time.</div>
+<div style="margin-top:12px"><button class="btn ${bookingUrl ? 'quiet' : ''}" type="submit">Request a meeting</button></div></form></div>
+<div class="card"><h2 style="font-size:17px">Good to know</h2><p class="s" style="margin:0">Times show in the time zone they were scheduled in. Use "Add to my calendar" to save any event to Outlook or Google Calendar.</p></div>
+</div></div>
+<script>(function(){try{var z=Intl.DateTimeFormat().resolvedOptions().timeZone;if(!z)return;document.querySelectorAll('.tzf').forEach(function(e){e.value=z});var n=new Date().toLocaleTimeString('en-US',{timeZoneName:'short'}).split(' ').pop();document.querySelectorAll('.tzl').forEach(function(e){e.textContent='Times are in your time zone ('+n+').'})}catch(e){}})();</script>`,
   });
 }
