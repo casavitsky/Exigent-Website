@@ -95,7 +95,7 @@
 <section class="section green dark" id="contact"><div class="wrap">
 <h2 class="sec-title">Contact Us</h2>
 <div class="two">
-<div class="formcard"><h3>Drop us a line!</h3><form class="mform" data-mailto="info@exigenthr.com" data-subject="Website inquiry"><label>Name<input name="name" type="text"></label><label>Email*<input name="email" type="email" required></label><label>Message<textarea name="message" rows="4"></textarea></label><button class="btn" type="submit"><span class="roll"><span>Send</span><span aria-hidden="true">Send</span></span><svg class="arr" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><p class="tiny">Submitting opens your email app with this message ready to send.</p></form></div>
+<div class="formcard"><h3>Drop us a line!</h3><form class="mform" data-contact action="/api/contact" method="post"><input type="hidden" name="form" value="website"><label>Name<input name="name" type="text"></label><label>Email*<input name="email" type="email" required></label><label>Message<textarea name="message" rows="4"></textarea></label><div style="position:absolute;left:-9999px" aria-hidden="true"><label>Website<input name="website" type="text" tabindex="-1" autocomplete="off"></label></div><div class="cf-turnstile" data-sitekey="0x4AAAAAAGoCJmJTHK3VrqtW"></div><button class="btn" type="submit"><span class="roll"><span>Send</span><span aria-hidden="true">Send</span></span><svg class="arr" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><p class="tiny" role="status" aria-live="polite">Your message goes straight to our team.</p></form></div>
 <div>
 <p class="sub white">Better yet, see us in person!</p>
 <p>We love our customers, so feel free to visit during normal business hours.</p>
@@ -104,11 +104,8 @@
 <p>Open Monday&ndash;Friday<br>9:00 am &ndash; 5:00 pm</p>
 </div>
 </div></div></section>
-<script>
-document.querySelectorAll('form.mform[data-mailto]').forEach(function(f){f.addEventListener('submit',function(e){
-e.preventDefault();var d=new FormData(f),l=[];d.forEach(function(v,k){if(v)l.push(k.charAt(0).toUpperCase()+k.slice(1)+': '+v)});
-location.href='mailto:'+f.dataset.mailto+'?subject='+encodeURIComponent(f.dataset.subject)+'&body='+encodeURIComponent(l.join('\n'));});});
-</script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+<script src="/contact.js" defer></script>
 </main>
 <section class="closer" aria-labelledby="closer-h">
 <svg class="rings" viewBox="0 0 1200 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2"><ellipse cx="600" cy="300" rx="430" ry="230"/><ellipse cx="600" cy="300" rx="560" ry="300"/><ellipse cx="600" cy="300" rx="700" ry="380"/></g></svg>
