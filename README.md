@@ -4,7 +4,7 @@ Static site, no build step. Pages live in `public/`. Config is `wrangler.jsonc`.
 Images and video live in `public/assets/` (logo, explainer video, video poster). Nothing loads from GoDaddy.
 
 ## Notes
-- The contact forms open the visitor's email app. To capture leads directly, swap them for a HubSpot form embed.
+- The contact forms (homepage and recruiting page) post to `/api/contact` (`src/contact.js`), which emails info@exigenthr.com. Recruiting inquiries also go to `NOTIFY_EMAIL`. They use the same Resend and Turnstile secrets as the careers form (see APPLY-FORM.md).
 
 ## Deploy
 Cloudflare dashboard > Workers & Pages > Import a repository (GitHub). Every push to the main branch rebuilds the site.
