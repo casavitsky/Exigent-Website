@@ -1,0 +1,23 @@
+/* Homepage hero refinement. Remove the link to this file in index.html to restore the original hero. */
+/* calmer sky, deeper on the text side */
+.hero.scene{background:linear-gradient(180deg,#1f5f9e 0%,#4a8fc4 38%,#a3cbe0 66%,#eadfc8 80%)}
+.hero.scene::after{background:linear-gradient(90deg,rgba(11,32,74,.88) 0%,rgba(11,32,74,.66) 38%,rgba(11,32,74,.16) 68%,transparent 84%)}
+/* headline: same words, no slant or marker block */
+.hero.scene .inner>*{max-width:680px}
+.hero.scene h1{font-size:clamp(38px,5.2vw,64px);font-weight:600;line-height:1.1;text-shadow:none}
+.hero.scene .lead{text-shadow:none}
+.hero.scene .mark{font-style:normal;font-weight:inherit;padding:0;background:none;animation:none;text-decoration:underline;text-decoration-color:#35b872;text-decoration-thickness:.07em;text-underline-offset:.14em}
+/* thin, distant clouds */
+.sk-clouds{opacity:.3}
+.sk-clouds .push:nth-child(1),.sk-clouds .push:nth-child(2),.sk-clouds .push:nth-child(6),.sk-clouds .push:nth-child(7){display:none}
+/* two small distant birds only, no smoke, crane at rest */
+.sk-birds .fly:not(:nth-child(4)):not(:nth-child(5)){display:none}
+.sk-near .smoke{display:none}
+.sk-near .jib{animation:none}
+/* one restrained palette for the buildings */
+.sk-near [fill="#d6453d"]{fill:#7fa6bd}
+.sk-near [fill="#f2b01e"]{fill:#cfa455}
+.sk-near [stroke="#f2b01e"]{stroke:#cfa455}
+.sk-near [fill="#0c9c4c"]{fill:#2f8f63}
+.sk-bridge [stroke="#f1c557"]{stroke:#ecd9a6}
+.sk-bridge [stroke="#c9a24a"]{stroke:#c4a769}
