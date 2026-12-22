@@ -10,6 +10,7 @@
 // Also serves the client portal at /portal (src/portal/, see CLIENT-PORTAL.md).
 
 import { handlePortal } from './portal/index.js';
+import { handleContact } from './contact.js';
 import { db as portalDb, randomToken } from './portal/db.js';
 
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -101,6 +102,7 @@ export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (url.pathname === '/api/apply') return handleApply(req, env);
+    if (url.pathname === '/api/contact') return handleContact(req, env, turnstileOk);
     if (url.pathname === '/portal' || url.pathname.startsWith('/portal/')) return handlePortal(req, env, ctx);
     return env.ASSETS.fetch(req);
   },
