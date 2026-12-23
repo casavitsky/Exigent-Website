@@ -1,4 +1,4 @@
-// Contact forms (homepage and recruiting page), posted to /api/contact.
+// Contact forms (homepage, service pages and recruiting page), posted to /api/contact.
 // Flow: form -> Turnstile check -> email to info@exigenthr.com, reply-to set to the visitor.
 // Recruiting inquiries also go to NOTIFY_EMAIL, the inbox that gets resume submissions.
 // Uses the same RESEND_API_KEY and TURNSTILE_SECRET as the careers form.
@@ -6,6 +6,9 @@
 const INBOX = 'info@exigenthr.com';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const FAILED = 'We could not send your message just now. Please call 727.634.0660 or email info@exigenthr.com.';
+
+// Must match the options in the forms' "What can we help you with?" list.
+const SERVICES = ['Cost comparison', 'Payroll', 'Benefits', 'HR services', 'Insurance', 'Recruiting', 'More than one, or not sure'];
 
 const json = (obj, status = 200) =>
   new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
@@ -24,6 +27,10 @@ export async function handleContact(req, env, turnstileOk) {
   const name = oneLine(form.get('name'), 120);
   const email = oneLine(form.get('email'), 200).toLowerCase();
   const company = oneLine(form.get('company'), 200);
+  const phone = oneLine(form.get('phone'), 40);
+  const employees = oneLine(form.get('employees'), 40);
+  const picked = oneLine(form.get('service'), 60);
+  const service = SERVICES.includes(picked) ? picked : '';
   const message = clean(form.get('message'), 5000);
   if (!EMAIL_RE.test(email)) return json({ error: 'Please enter a valid email address.' }, 400);
 
@@ -37,6 +44,9 @@ export async function handleContact(req, env, turnstileOk) {
 
     const lines = [`Name: ${name || '(not given)'}`, `Email: ${email}`];
     if (company) lines.push(`Company: ${company}`);
+    if (phone) lines.push(`Phone: ${phone}`);
+    if (employees) lines.push(`Employees: ${employees}`);
+    if (service) lines.push(`Needs help with: ${service}`);
     lines.push('', 'Message:', message || '(no message)');
 
     const r = await fetch('https://api.resend.com/emails', {
@@ -46,7 +56,7 @@ export async function handleContact(req, env, turnstileOk) {
         from: 'ExigentHR Website <website@send.exigenthr.com>',
         to,
         reply_to: email,
-        subject: recruiting ? 'Recruiting inquiry from exigenthr.com' : 'Website inquiry from exigenthr.com',
+        subject: recruiting ? 'Recruiting inquiry from exigenthr.com' : `Website inquiry from exigenthr.com${service ? `: ${service}` : ''}`,
         text: lines.join('\n'),
       }),
     });
