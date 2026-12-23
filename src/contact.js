@@ -1,6 +1,6 @@
 // Contact forms (homepage, service pages and recruiting page), posted to /api/contact.
 // Flow: form -> Turnstile check -> email to info@exigenthr.com, reply-to set to the visitor.
-// Recruiting inquiries also go to NOTIFY_EMAIL, the inbox that gets resume submissions.
+// Recruiting inquiries (recruiting page, or "Recruiting" picked in any form) also go to NOTIFY_EMAIL, the inbox that gets resume submissions.
 // Uses the same RESEND_API_KEY and TURNSTILE_SECRET as the careers form.
 
 const INBOX = 'info@exigenthr.com';
@@ -40,7 +40,7 @@ export async function handleContact(req, env, turnstileOk) {
 
     const recruiting = form.get('form') === 'recruiting';
     const to = [INBOX];
-    if (recruiting && env.NOTIFY_EMAIL) to.push(env.NOTIFY_EMAIL);
+    if ((recruiting || service === 'Recruiting') && env.NOTIFY_EMAIL) to.push(env.NOTIFY_EMAIL);
 
     const lines = [`Name: ${name || '(not given)'}`, `Email: ${email}`];
     if (company) lines.push(`Company: ${company}`);
