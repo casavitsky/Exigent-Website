@@ -101,19 +101,13 @@ nav a:hover,nav a[aria-current]{font-weight:600}}
 .card p{margin:0 0 1em}.card p:last-child{margin:0}.kicker{color:var(--green);font-weight:600}
 .num{display:block;font:500 40px "Albert Sans",sans-serif;color:var(--green);margin-bottom:6px;opacity:.9}
 
-/* green sections + expanding service panels */
+/* green sections */
 .green{background:var(--green);color:#fff}.green.dark{background:var(--green-d)}.green .sec-title{color:#fff}.green a{color:#fff}
 .green .btn.light{color:var(--green)}.green .btn.light:hover{color:#fff}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:30px;margin-top:56px;text-align:left}
 .cols.four{grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin-top:30px}
 .cols h3{font-size:30px;color:#fff;border-bottom:2px solid rgba(255,255,255,.4);padding-bottom:10px;transition:font-weight .3s}.cols h3 a{text-decoration:none}
 .cols>div:hover h3{font-weight:600}
-.panels{margin-top:56px}
-.panels>div{padding:30px;border-radius:18px;background:rgba(255,255,255,.1);transition:flex .6s var(--ease),background .3s,opacity .3s,opacity .8s var(--ease) var(--d,0s),translate .8s var(--ease) var(--d,0s)}
-.panels .more{display:inline-block;margin-top:6px;font-weight:700;letter-spacing:.04em;opacity:.0;transform:translateX(-8px);transition:opacity .3s,transform .4s var(--ease)}
-.panels>div:hover .more,.panels>div:focus-within .more{opacity:1;transform:none}
-@media(min-width:900px){.panels{display:flex;gap:22px;align-items:stretch}.panels>div{flex:1}
-.panels:hover>div{flex:.82;opacity:.78}.panels>div:hover{flex:1.7;opacity:1;background:rgba(255,255,255,.2)}}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:48px;align-items:start;margin-top:30px}
 .formcard{background:#fff;color:var(--ink);border-radius:20px;padding:32px;box-shadow:0 24px 60px rgba(0,0,0,.18)}.formcard h3{color:var(--navy);font-size:32px}
 .mform label{display:block;font-size:14px;font-weight:600;margin-bottom:14px}
@@ -398,3 +392,26 @@ canvas.net{position:absolute;inset:0;width:100%;height:100%;z-index:-2;display:b
 .mform ::placeholder{color:#66706b;opacity:1}
 .visit{margin-top:2em}
 .copyright a{color:inherit;margin-left:.8em}
+
+/* ---- services: one box per service (home) ---- */
+.cards.svc{grid-template-columns:1fr;gap:20px;margin:52px 0 0;text-align:left}
+@media(min-width:680px){.cards.svc{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1000px){.cards.svc{grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}}
+.svc-box,.svc-ask{position:relative;display:flex;flex-direction:column;align-items:flex-start;border-radius:18px;padding:32px 30px 28px}
+.svc-box{background:#fff;color:var(--ink);box-shadow:0 10px 28px rgba(5,50,25,.16)}
+.svc-box>svg{width:42px;height:42px;margin-bottom:18px;fill:none;stroke:var(--green);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.svc h3{font-size:27px;margin:0 0 10px}
+.svc-box h3 a{color:var(--navy);text-decoration:none;transition:color .25s}
+.svc-box h3 a::after{content:"";position:absolute;inset:0;border-radius:18px}
+.svc-box h3 a:focus-visible{outline:0}.svc-box h3 a:focus-visible::after{outline:3px solid var(--navy);outline-offset:3px}
+.center .svc p{max-width:none;margin:0 0 18px;font-size:16.5px;line-height:1.6}
+.svc-box ul{list-style:none;width:100%;margin:0 0 24px;padding:0;font-size:15.5px;line-height:1.45}
+.svc-box li{padding:9px 0;border-top:1px solid var(--line);color:#3c4b44}
+.svc-go{margin-top:auto;color:var(--green-d);font-weight:700;font-size:16px}
+.svc-go b{display:inline-block;transition:transform .35s var(--ease)}
+.js .svc>.rv{transition:transform .35s var(--ease),box-shadow .35s,opacity .8s var(--ease) var(--d,0s),translate .8s var(--ease) var(--d,0s)}
+.svc-box:hover{transform:translateY(-6px);box-shadow:0 22px 44px rgba(5,50,25,.28)}
+.svc-box:hover h3 a{color:var(--green-d)}.svc-box:hover .svc-go b{transform:translateX(6px)}
+.svc-ask{background:var(--navy);color:#fff;justify-content:center}
+.svc-ask h3{font-size:30px}
+.svc-ask .btn.light:hover::before,.svc-ask .btn.light:focus-visible::before{background:var(--green)}
