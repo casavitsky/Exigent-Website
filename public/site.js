@@ -44,6 +44,11 @@
   window.addEventListener('resize', onScroll);
   onScroll();
 
+  /* ---- close the phone menu after a tap on an on-page link ---- */
+  $('.site-header nav a[href^="#"]').forEach(function (a) {
+    a.addEventListener('click', function () { d.getElementById('nav-toggle').checked = false; });
+  });
+
   /* ---- scroll reveal ---- */
   var sel = '.section .wrap > .sec-title, .section .wrap > .sub, .section .wrap > p, .section .wrap > h2, ' +
             '.section .wrap > ul, .section .wrap > details, .section .wrap > .video, .prose > details, ' +
